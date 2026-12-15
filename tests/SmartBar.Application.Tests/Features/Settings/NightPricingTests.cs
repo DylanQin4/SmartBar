@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
@@ -50,4 +50,11 @@ public class NightPricingTests
 
         Assert.Equal(22, ShopTime.ToLocal(now, "Not/AZone").Hour);
     }
+
+    [Theory]
+    [InlineData("Indian/Antananarivo", true)] // default: always accepted (UTC+3 fallback without tz data)
+    [InlineData("UTC", true)]
+    [InlineData("Mars/Olympus_Mons", false)]
+    public void IsValidTimeZone(string timeZoneId, bool expected)
+        => Assert.Equal(expected, ShopTime.IsValidTimeZone(timeZoneId));
 }

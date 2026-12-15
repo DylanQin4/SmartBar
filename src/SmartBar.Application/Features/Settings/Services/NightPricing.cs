@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Domain.Features.Settings.Entities;
 
@@ -40,6 +40,11 @@ public static class ShopTime
             : utcNow.ToOffset(FallbackOffset).DateTime;
     }
 
+    /// <summary>
+    /// A known system time zone, or the default one, which works without tz data
+    /// thanks to the UTC+3 fallback of <see cref="ToLocal"/>.
+    /// </summary>
     public static bool IsValidTimeZone(string timeZoneId)
-        => TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out _);
+        => timeZoneId == AppSettings.DefaultTimeZoneId
+           || TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out _);
 }
