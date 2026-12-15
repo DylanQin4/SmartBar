@@ -39,7 +39,7 @@ In development, `ApplicationDbContextInitialiser` applies migrations on startup 
 ```bash
 dotnet test tests/SmartBar.Domain.Tests                  # domain unit tests
 dotnet test tests/SmartBar.Application.Tests             # validators/handlers unit tests
-dotnet test tests/SmartBar.Application.IntegrationTests  # integration tests
+dotnet test tests/SmartBar.Application.IntegrationTests  # integration tests (PostgreSQL via Testcontainers: Docker must be running)
 cd src/SmartBar.Admin && npm test                        # Angular (Vitest)
 ```
 
