@@ -1,16 +1,26 @@
+using Microsoft.Extensions.Logging;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Domain.Features.Settings.Entities;
 
 namespace SmartBar.Application.Features.Settings.Services;
 
-public class NightPricing(IApplicationDbContext context, TimeProvider timeProvider) : INightPricing
+public class NightPricing(
+    IApplicationDbContext context,
+    TimeProvider timeProvider,
+    ILogger<NightPricing> logger) : INightPricing
 {
     public async Task<bool> IsNightAsync(CancellationToken cancellationToken)
     {
         var settings = await context.AppSettings
             .AsNoTracking()
-            .SingleOrDefaultAsync(s => s.Id == AppSettings.SingletonId, cancellationToken)
-            ?? AppSettings.CreateDefault();
+            .SingleOrDefaultAsync(s => s.Id == AppSettings.SingletonId, cancellationToken);
+
+        if (settings is null)
+        {
+            // The row is seeded by migration: if it is missing, keep selling with defaults but make it visible.
+            logger.LogWarning("AppSettings row {Id} is missing; using default night window", AppSettings.SingletonId);
+            settings = AppSettings.CreateDefault();
+        }
 
         var localTime = ShopTime.ToLocal(timeProvider.GetUtcNow(), settings.TimeZoneId);
         return settings.IsNight(TimeOnly.FromDateTime(localTime));

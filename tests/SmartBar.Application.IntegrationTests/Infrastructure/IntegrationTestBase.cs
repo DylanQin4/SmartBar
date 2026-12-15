@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.Settings.Services;
@@ -33,7 +34,7 @@ public abstract class IntegrationTestBase : IDisposable
     protected static readonly DateTimeOffset NightTimeUtc = new(2026, 12, 15, 20, 0, 0, TimeSpan.Zero);
 
     protected static INightPricing NightPricingAt(ApplicationDbContext ctx, DateTimeOffset utcNow)
-        => new NightPricing(ctx, new FixedTimeProvider(utcNow));
+        => new NightPricing(ctx, new FixedTimeProvider(utcNow), NullLogger<NightPricing>.Instance);
 
     protected static INightPricing DayPricing(ApplicationDbContext ctx) => NightPricingAt(ctx, DayTimeUtc);
 
