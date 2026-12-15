@@ -1,3 +1,4 @@
+using SmartBar.Domain.Exceptions;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
@@ -34,11 +35,17 @@ public class AddPurchaseLineCommandHandler(IApplicationDbContext context)
 
         Guard.Against.NotFound(request.ProductId, product);
 
+        if (!product.IsStockable)
+            throw new BuisnessRuleException($"Product {product.Name} is not stocked and cannot be purchased.");
+
         var unitPrice = new Money(request.UnitPrice);
         var line = order.AddLine(request.ProductId, request.Quantity, request.Unit, unitPrice);
 
-        // Stock: convert to base unit and create movement
-        var baseQty = product.ConvertToBaseUnit(request.Quantity, request.Unit);
+        // Stock: convert to base unit and create movement.
+        // Unit cost is per base unit (e.g. crate price / 24), used later for COGS.
+        var quantityInBaseUnit = product.GetQuantityInBaseUnit(request.Unit);
+        var baseQty = request.Quantity * quantityInBaseUnit;
+        var baseUnitCost = new Money(request.UnitPrice / quantityInBaseUnit);
         var movement = StockMovement.Create(
             request.ProductId,
             baseQty,
@@ -46,7 +53,7 @@ public class AddPurchaseLineCommandHandler(IApplicationDbContext context)
             StockMovementType.Purchase,
             nameof(PurchaseOrder),
             order.Id,
-            unitPrice,
+            baseUnitCost,
             null);
 
         context.StockMovements.Add(movement);

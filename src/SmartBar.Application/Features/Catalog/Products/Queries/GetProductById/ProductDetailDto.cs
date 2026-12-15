@@ -4,24 +4,27 @@ namespace SmartBar.Application.Features.Catalog.Products.Queries.GetProductById;
 
 public record ProductDetailDto(
     Guid Id,
+    string Code,
+    string? Barcode,
     string Name,
-    ProductCategory Category,
-    bool IsSellable,
-    bool IsIngredient,
+    Guid CategoryId,
+    ProductType Type,
+    bool IsStockable,
+    UnitOfMeasure BaseUnit,
     decimal SellingPrice,
     decimal? NightPrice,
-    int? VolumeInMl,
-    UnitOfMeasure BaseUnit,
     int LowStockThreshold,
     bool IsActive,
-    List<UnitConversionDto> UnitConversions,
+    int? BottleVolumeMl,
+    decimal? PourBottlePrice,
+    IReadOnlyList<ProductUnitDto> Units,
     DateTimeOffset Created,
     string? CreatedBy,
     DateTimeOffset LastModified,
     string? LastModifiedBy);
 
-public record UnitConversionDto(
-    Guid Id,
-    UnitOfMeasure FromUnit,
-    UnitOfMeasure ToUnit,
-    decimal Factor);
+public record ProductUnitDto(
+    UnitOfMeasure Unit,
+    decimal QuantityInBaseUnit,
+    decimal? SellingPrice,
+    decimal? NightPrice);

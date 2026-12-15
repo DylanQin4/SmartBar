@@ -1,3 +1,4 @@
+﻿using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
@@ -6,199 +7,236 @@ namespace SmartBar.Domain.Tests.Features.Catalog.Entities;
 
 public class ProductTests
 {
-    private static Product CreateBeverage(decimal price = 3000) =>
-        Product.Create("Coca-Cola", ProductCategory.Beverage,
-            isSellable: true, isIngredient: false,
-            new Money(price), nightPrice: null, volumeInMl: null,
-            UnitOfMeasure.Piece, lowStockThreshold: 5);
+    private static readonly Guid CategoryId = Guid.NewGuid();
 
-    private static Product CreateAlcohol(decimal price = 20000, int volumeMl = 1000) =>
-        Product.Create("Rhum", ProductCategory.Alcohol,
-            isSellable: true, isIngredient: false,
-            new Money(price), nightPrice: new Money(25000), volumeInMl: volumeMl,
-            UnitOfMeasure.Bottle, lowStockThreshold: 3);
+    private static Product Cigarette() => Product.Create(
+        "PRD-0001", "Boston", CategoryId, ProductType.Cigarette, UnitOfMeasure.Piece,
+        new Money(200), nightPrice: new Money(250), lowStockThreshold: 20);
 
-    // --- Create validation ---
+    private static Product Rum() => Product.Create(
+        "PRD-0002", "Rhum Dzama", CategoryId, ProductType.Alcohol, UnitOfMeasure.Bottle,
+        new Money(20000), null, 2, bottleVolumeMl: 1000, pourBottlePrice: new Money(26000));
 
     [Fact]
-    public void Create_ValidBeverage_Succeeds()
+    public void Create_ValidProduct_SetsFieldsAndIsActive()
     {
-        var product = CreateBeverage();
+        var product = Product.Create("PRD-0001", "  THB 65cl  ", CategoryId, ProductType.Beverage,
+            UnitOfMeasure.Bottle, new Money(3000), null, 5, barcode: " 123 ");
 
-        Assert.Equal("Coca-Cola", product.Name);
-        Assert.Equal(ProductCategory.Beverage, product.Category);
+        Assert.Equal("PRD-0001", product.Code);
+        Assert.Equal("THB 65cl", product.Name);
+        Assert.Equal("123", product.Barcode);
+        Assert.Equal(CategoryId, product.CategoryId);
         Assert.True(product.IsActive);
-        Assert.True(product.IsSellable);
+        Assert.NotEqual(Guid.Empty, product.Id);
+    }
+
+    [Theory]
+    [InlineData(ProductType.Beverage, true)]
+    [InlineData(ProductType.Alcohol, true)]
+    [InlineData(ProductType.Cigarette, true)]
+    [InlineData(ProductType.Grocery, true)]
+    [InlineData(ProductType.Snack, false)]
+    [InlineData(ProductType.Deposit, false)]
+    [InlineData(ProductType.Penalty, false)]
+    public void IsStockable_DependsOnType(ProductType type, bool expected)
+    {
+        Assert.Equal(expected, Product.IsStockableType(type));
     }
 
     [Fact]
-    public void Create_EmptyName_Throws()
+    public void Create_WithoutCategory_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Product.Create("", ProductCategory.Beverage, true, false,
-                new Money(1000), null, null, UnitOfMeasure.Piece, 0));
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "X", Guid.Empty,
+            ProductType.Beverage, UnitOfMeasure.Piece, new Money(1000), null, 0));
     }
 
     [Fact]
-    public void Create_NameTooLong_Throws()
+    public void Create_WithZeroPrice_Throws()
     {
-        var longName = new string('x', 201);
-
-        Assert.Throws<InvalidOperationException>(() =>
-            Product.Create(longName, ProductCategory.Beverage, true, false,
-                new Money(1000), null, null, UnitOfMeasure.Piece, 0));
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "X", CategoryId,
+            ProductType.Snack, UnitOfMeasure.Piece, new Money(0), null, 0));
     }
 
     [Fact]
-    public void Create_NotSellableNorIngredient_Throws()
+    public void Create_Alcohol_RequiresBottleVolumeAndPourPrice()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            Product.Create("Test", ProductCategory.Beverage, false, false,
-                new Money(0), null, null, UnitOfMeasure.Piece, 0));
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "Rhum", CategoryId,
+            ProductType.Alcohol, UnitOfMeasure.Bottle, new Money(20000), null, 0,
+            bottleVolumeMl: null, pourBottlePrice: new Money(26000)));
+
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "Rhum", CategoryId,
+            ProductType.Alcohol, UnitOfMeasure.Bottle, new Money(20000), null, 0,
+            bottleVolumeMl: 1000, pourBottlePrice: null));
     }
 
     [Fact]
-    public void Create_AlcoholWithoutVolume_Throws()
+    public void Create_Alcohol_MustUseBottleBaseUnit()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            Product.Create("Rhum", ProductCategory.Alcohol, true, false,
-                new Money(20000), null, volumeInMl: null, UnitOfMeasure.Bottle, 0));
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "Rhum", CategoryId,
+            ProductType.Alcohol, UnitOfMeasure.Milliliter, new Money(20000), null, 0,
+            bottleVolumeMl: 1000, pourBottlePrice: new Money(26000)));
     }
 
     [Fact]
-    public void Create_SellableWithZeroPrice_Throws()
+    public void Create_NonAlcoholWithPourFields_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Product.Create("Test", ProductCategory.Beverage, true, false,
-                Money.Zero(), null, null, UnitOfMeasure.Piece, 0));
+        Assert.Throws<ArgumentException>(() => Product.Create("PRD-0001", "Coca", CategoryId,
+            ProductType.Beverage, UnitOfMeasure.Bottle, new Money(2000), null, 0,
+            bottleVolumeMl: 1000));
     }
 
     [Fact]
-    public void Create_IngredientOnlyWithZeroPrice_Succeeds()
+    public void Create_Alcohol_StoresPourFields()
     {
-        var product = Product.Create("Sucre", ProductCategory.Grocery,
-            isSellable: false, isIngredient: true,
-            Money.Zero(), null, null, UnitOfMeasure.Piece, 0);
+        var rum = Rum();
 
-        Assert.False(product.IsSellable);
-        Assert.True(product.IsIngredient);
-    }
-
-    // --- GetPriceAt ---
-
-    [Fact]
-    public void GetPriceAt_BeforeNightTime_ReturnsSellingPrice()
-    {
-        var product = CreateAlcohol(20000);
-        var nightStart = new TimeOnly(21, 0);
-
-        var price = product.GetPriceAt(new TimeOnly(20, 0), nightStart);
-
-        Assert.Equal(20000m, price.Amount);
+        Assert.Equal(1000, rum.BottleVolumeMl);
+        Assert.Equal(26000, rum.PourBottlePrice!.Amount);
     }
 
     [Fact]
-    public void GetPriceAt_AfterNightTime_ReturnsNightPrice()
+    public void ToBaseQuantity_UsesUnitConversion()
     {
-        var product = CreateAlcohol(20000);
-        var nightStart = new TimeOnly(21, 0);
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
 
-        var price = product.GetPriceAt(new TimeOnly(22, 0), nightStart);
-
-        Assert.Equal(25000m, price.Amount);
+        Assert.Equal(40, product.ToBaseQuantity(2, UnitOfMeasure.Pack));
+        Assert.Equal(3, product.ToBaseQuantity(3, UnitOfMeasure.Piece));
     }
 
     [Fact]
-    public void GetPriceAt_NoNightPrice_AlwaysReturnsSellingPrice()
+    public void ToBaseQuantity_UnknownUnit_Throws()
     {
-        var product = CreateBeverage(3000);
-        var nightStart = new TimeOnly(21, 0);
-
-        var price = product.GetPriceAt(new TimeOnly(23, 0), nightStart);
-
-        Assert.Equal(3000m, price.Amount);
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().ToBaseQuantity(1, UnitOfMeasure.Crate));
     }
 
     [Fact]
-    public void GetPriceAt_NotSellable_Throws()
+    public void GetPrice_BaseUnit_DayAndNight()
     {
-        var product = Product.Create("Sucre", ProductCategory.Grocery,
-            false, true, Money.Zero(), null, null, UnitOfMeasure.Piece, 0);
+        var product = Cigarette();
 
-        Assert.Throws<InvalidOperationException>(
-            () => product.GetPriceAt(new TimeOnly(12, 0), new TimeOnly(21, 0)));
-    }
-
-    // --- ConvertToBaseUnit ---
-
-    [Fact]
-    public void ConvertToBaseUnit_SameUnit_ReturnsOriginalQuantity()
-    {
-        var product = CreateBeverage();
-
-        var result = product.ConvertToBaseUnit(10, UnitOfMeasure.Piece);
-
-        Assert.Equal(10m, result);
+        Assert.Equal((new Money(200), false), product.GetPrice(UnitOfMeasure.Piece, isNight: false));
+        Assert.Equal((new Money(250), true), product.GetPrice(UnitOfMeasure.Piece, isNight: true));
     }
 
     [Fact]
-    public void ConvertToBaseUnit_WithConversion_AppliesFactor()
+    public void GetPrice_ReturnsCopy_NotTheProductsOwnedInstance()
     {
-        var product = Product.Create("Marlboro", ProductCategory.Cigarette,
-            true, false, new Money(5000), null, null, UnitOfMeasure.Piece, 10);
+        // An owned Money shared by Product and OrderLine confuses EF Core change tracking.
+        var product = Cigarette();
 
-        product.SetUnitConversions([
-            new UnitConversion(UnitOfMeasure.Pack, UnitOfMeasure.Piece, 20)
-        ]);
-
-        var result = product.ConvertToBaseUnit(2, UnitOfMeasure.Pack);
-
-        Assert.Equal(40m, result); // 2 packs × 20 = 40 pieces
+        Assert.NotSame(product.SellingPrice, product.GetPrice(UnitOfMeasure.Piece, false).Price);
+        Assert.NotSame(product.NightPrice, product.GetPrice(UnitOfMeasure.Piece, true).Price);
     }
 
     [Fact]
-    public void ConvertToBaseUnit_NoConversionExists_Throws()
+    public void GetPrice_NightWithoutNightPrice_UsesNormalPrice()
     {
-        var product = CreateBeverage();
+        var rum = Rum();
 
-        Assert.Throws<InvalidOperationException>(
-            () => product.ConvertToBaseUnit(1, UnitOfMeasure.Crate));
+        Assert.Equal((new Money(20000), false), rum.GetPrice(UnitOfMeasure.Bottle, isNight: true));
     }
 
-    // --- SetUnitConversions ---
-
     [Fact]
-    public void SetUnitConversions_DuplicateFromToUnit_Throws()
+    public void GetPrice_AlternativeUnit_UsesUnitPrices()
     {
-        var product = CreateBeverage();
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800, 4000)]);
 
-        Assert.Throws<InvalidOperationException>(() =>
-            product.SetUnitConversions([
-                new UnitConversion(UnitOfMeasure.Pack, UnitOfMeasure.Piece, 20),
-                new UnitConversion(UnitOfMeasure.Pack, UnitOfMeasure.Piece, 10)
-            ]));
+        Assert.Equal((new Money(3800), false), product.GetPrice(UnitOfMeasure.Pack, isNight: false));
+        Assert.Equal((new Money(4000), true), product.GetPrice(UnitOfMeasure.Pack, isNight: true));
     }
 
-    // --- Activate / Deactivate ---
+    [Fact]
+    public void GetPrice_PurchaseOnlyUnit_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Crate, 200)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.GetPrice(UnitOfMeasure.Crate, false));
+        Assert.Equal(400, product.ToBaseQuantity(2, UnitOfMeasure.Crate));
+    }
 
     [Fact]
-    public void Deactivate_SetsIsActiveFalse()
+    public void SetUnits_DuplicateUnit_Throws()
     {
-        var product = CreateBeverage();
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().SetUnits([
+            ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800),
+            ProductUnit.Create(UnitOfMeasure.Pack, 10, 2000)]));
+    }
+
+    [Fact]
+    public void SetUnits_BaseUnit_Throws()
+    {
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().SetUnits([
+            ProductUnit.Create(UnitOfMeasure.Piece, 2, 400)]));
+    }
+
+    [Fact]
+    public void Update_ChangingBaseUnitWhileUnitsDefined_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
+            ProductType.Cigarette, UnitOfMeasure.Bottle, new Money(200), null, 0));
+    }
+
+    [Fact]
+    public void Update_ToNonStockableTypeWhileUnitsDefined_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
+            ProductType.Snack, UnitOfMeasure.Piece, new Money(200), null, 0));
+    }
+
+    [Fact]
+    public void Update_SameStockUnitWhileUnitsDefined_Succeeds()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        product.Update("Boston", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece, new Money(250), null, 5);
+
+        Assert.Equal(250, product.SellingPrice.Amount);
+    }
+
+    [Fact]
+    public void Update_ToBaseUnitAlreadyDeclaredAsUnit_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
+            ProductType.Cigarette, UnitOfMeasure.Pack, new Money(3800), null, 0));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void ProductUnit_QuantityInBaseUnitNotAboveOne_Throws(decimal quantity)
+    {
+        Assert.Throws<ArgumentException>(() => ProductUnit.Create(UnitOfMeasure.Pack, quantity, 1000));
+    }
+
+    [Fact]
+    public void ProductUnit_NightPriceWithoutSellingPrice_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => ProductUnit.Create(UnitOfMeasure.Pack, 20, null, 4000));
+    }
+
+    [Fact]
+    public void Deactivate_ThenActivate()
+    {
+        var product = Cigarette();
 
         product.Deactivate();
-
         Assert.False(product.IsActive);
-    }
-
-    [Fact]
-    public void Activate_AfterDeactivate_SetsIsActiveTrue()
-    {
-        var product = CreateBeverage();
-        product.Deactivate();
 
         product.Activate();
-
         Assert.True(product.IsActive);
     }
 }

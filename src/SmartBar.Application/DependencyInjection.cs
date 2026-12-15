@@ -1,6 +1,7 @@
 using System.Reflection;
 using SmartBar.Application.Common.Behaviours;
 using SmartBar.Application.Common.Mediator;
+using SmartBar.Application.Features.Settings.Services;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,9 @@ public static class ApplicationDependencyInjection
 
         // Scan handlers: IRequestHandler<TRequest> and IRequestHandler<TRequest, TResponse>
         services.AddHandlersFromAssembly(assembly);
+
+        // Services
+        services.AddScoped<INightPricing, NightPricing>();
 
         // Scan validators: AbstractValidator<T>
         services.AddValidatorsFromAssembly(assembly);

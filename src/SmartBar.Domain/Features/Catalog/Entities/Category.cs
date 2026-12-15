@@ -15,7 +15,8 @@ public class Category : BaseAuditableEntity
 
         return new Category
         {
-            Name = name,
+            Id = Guid.NewGuid(),
+            Name = name.Trim(),
             Description = description
         };
     }
@@ -23,7 +24,7 @@ public class Category : BaseAuditableEntity
     public void Update(string name, string? description)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        Name = name;
+        Name = name.Trim();
         Description = description;
     }
 }

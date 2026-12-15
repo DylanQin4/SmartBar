@@ -1,4 +1,5 @@
 using SmartBar.Domain.Common;
+using SmartBar.Domain.Features.Purchasing.Constants;
 
 namespace SmartBar.Domain.Features.Purchasing.Entities;
 
@@ -9,6 +10,14 @@ public class Supplier : AggregateRoot
     public bool IsActive { get; private set; }
 
     private Supplier() { }
+
+    /// <summary>The standard supplier used when the real supplier is not registered (BUISNESS_RULES §12.2).</summary>
+    public static Supplier CreateWalkIn()
+    {
+        var supplier = Create(SupplierDefaults.WalkInName, null);
+        supplier.Id = SupplierDefaults.WalkInId;
+        return supplier;
+    }
 
     public static Supplier Create(string name, string? phone)
     {

@@ -1,3 +1,4 @@
+using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Common;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 using SmartBar.Domain.Features.Sales.Enums;
@@ -23,6 +24,9 @@ public class Order : AggregateRoot
     public IReadOnlyCollection<OrderLine> Lines => _lines.AsReadOnly();
 
     private Order() { }
+
+    /// <summary>Formats a sequence value as an order number: 1 → CMD-00001.</summary>
+    public static string FormatNumber(long sequenceValue) => $"CMD-{sequenceValue:00000}";
 
     public static Order Create(string number, string label, Guid? customerId = null)
     {
@@ -50,6 +54,7 @@ public class Order : AggregateRoot
     public OrderLine AddLine(
         Guid productId,
         string productName,
+        UnitOfMeasure unit,
         decimal quantity,
         Money unitPrice,
         PriceType priceType,
@@ -57,7 +62,7 @@ public class Order : AggregateRoot
     {
         EnsureOpen();
 
-        var line = OrderLine.Create(productId, productName, quantity, unitPrice, priceType, stockEquivalentQty);
+        var line = OrderLine.Create(productId, productName, unit, quantity, unitPrice, priceType, stockEquivalentQty);
         _lines.Add(line);
         RecalculateTotals();
         return line;

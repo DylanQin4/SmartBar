@@ -11,109 +11,100 @@ namespace SmartBar.Application.Tests.Features.Catalog.Commands;
 
 public class CreateProductValidatorTests
 {
+    private static readonly Category Drinks = Category.Create("Boissons");
+
     private readonly IApplicationDbContext _context;
     private readonly CreateProductCommandValidator _validator;
 
     public CreateProductValidatorTests()
     {
+        var categories = DbSetOf(Drinks);
+        var products = DbSetOf(Product.Create("PRD-0001", "THB", Drinks.Id,
+            ProductType.Beverage, UnitOfMeasure.Bottle, new Money(3000), null, 0, barcode: "111"));
+
         _context = Substitute.For<IApplicationDbContext>();
+        _context.Categories.Returns(categories);
+        _context.Products.Returns(products);
         _validator = new CreateProductCommandValidator(_context);
-        SetupEmptyProducts();
     }
 
-    private void SetupEmptyProducts()
+    private static DbSet<T> DbSetOf<T>(params T[] items) where T : class
     {
-        var products = Enumerable.Empty<Product>().AsQueryable();
-        var dbSet = Substitute.For<DbSet<Product>, IQueryable<Product>, IAsyncEnumerable<Product>>();
+        var data = items.AsQueryable();
+        var dbSet = Substitute.For<DbSet<T>, IQueryable<T>, IAsyncEnumerable<T>>();
 
-        ((IQueryable<Product>)dbSet).Provider.Returns(new TestAsyncQueryProvider<Product>(products.Provider));
-        ((IQueryable<Product>)dbSet).Expression.Returns(products.Expression);
-        ((IQueryable<Product>)dbSet).ElementType.Returns(products.ElementType);
-        ((IQueryable<Product>)dbSet).GetEnumerator().Returns(products.GetEnumerator());
+        ((IQueryable<T>)dbSet).Provider.Returns(new TestAsyncQueryProvider<T>(data.Provider));
+        ((IQueryable<T>)dbSet).Expression.Returns(data.Expression);
+        ((IQueryable<T>)dbSet).ElementType.Returns(data.ElementType);
+        ((IQueryable<T>)dbSet).GetEnumerator().Returns(_ => data.GetEnumerator());
 
-        _context.Products.Returns(dbSet);
+        return dbSet;
     }
 
-    private static CreateProductCommand ValidBeverageCommand() => new()
+    private static CreateProductCommand ValidBeverage() => new()
     {
         Name = "Coca-Cola",
-        Category = ProductCategory.Beverage,
-        IsSellable = true,
-        IsIngredient = false,
+        CategoryId = Drinks.Id,
+        Type = ProductType.Beverage,
+        BaseUnit = UnitOfMeasure.Bottle,
         SellingPrice = 3000,
-        BaseUnit = UnitOfMeasure.Piece,
         LowStockThreshold = 5
     };
 
+    private static CreateProductCommand ValidRum() => ValidBeverage() with
+    {
+        Name = "Rhum",
+        Type = ProductType.Alcohol,
+        BottleVolumeMl = 1000,
+        PourBottlePrice = 26000
+    };
+
+    private async Task AssertInvalid(CreateProductCommand command, string property)
+    {
+        var result = await _validator.ValidateAsync(command);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == property);
+    }
+
     [Fact]
     public async Task Validate_ValidBeverage_Succeeds()
-    {
-        var result = await _validator.ValidateAsync(ValidBeverageCommand());
-
-        Assert.True(result.IsValid);
-    }
+        => Assert.True((await _validator.ValidateAsync(ValidBeverage())).IsValid);
 
     [Fact]
-    public async Task Validate_EmptyName_Fails()
-    {
-        var command = ValidBeverageCommand() with { Name = "" };
-
-        var result = await _validator.ValidateAsync(command);
-
-        Assert.False(result.IsValid);
-    }
+    public async Task Validate_ValidAlcohol_Succeeds()
+        => Assert.True((await _validator.ValidateAsync(ValidRum())).IsValid);
 
     [Fact]
-    public async Task Validate_SellableWithZeroPrice_Fails()
-    {
-        var command = ValidBeverageCommand() with { SellingPrice = 0 };
-
-        var result = await _validator.ValidateAsync(command);
-
-        Assert.False(result.IsValid);
-    }
+    public Task Validate_EmptyName_Fails() => AssertInvalid(ValidBeverage() with { Name = "" }, "Name");
 
     [Fact]
-    public async Task Validate_AlcoholWithoutVolume_Fails()
-    {
-        var command = ValidBeverageCommand() with
-        {
-            Category = ProductCategory.Alcohol,
-            VolumeInMl = null
-        };
-
-        var result = await _validator.ValidateAsync(command);
-
-        Assert.False(result.IsValid);
-    }
+    public Task Validate_DuplicateName_Fails() => AssertInvalid(ValidBeverage() with { Name = "THB" }, "Name");
 
     [Fact]
-    public async Task Validate_NeitherSellableNorIngredient_Fails()
-    {
-        var command = ValidBeverageCommand() with { IsSellable = false, IsIngredient = false };
-
-        var result = await _validator.ValidateAsync(command);
-
-        Assert.False(result.IsValid);
-    }
+    public Task Validate_DuplicateBarcode_Fails() => AssertInvalid(ValidBeverage() with { Barcode = "111" }, "Barcode");
 
     [Fact]
-    public async Task Validate_NegativeStockThreshold_Fails()
-    {
-        var command = ValidBeverageCommand() with { LowStockThreshold = -1 };
-
-        var result = await _validator.ValidateAsync(command);
-
-        Assert.False(result.IsValid);
-    }
+    public Task Validate_UnknownCategory_Fails() => AssertInvalid(ValidBeverage() with { CategoryId = Guid.NewGuid() }, "CategoryId");
 
     [Fact]
-    public async Task Validate_NightPriceZero_Fails()
-    {
-        var command = ValidBeverageCommand() with { NightPrice = 0 };
+    public Task Validate_ZeroPrice_Fails() => AssertInvalid(ValidBeverage() with { SellingPrice = 0 }, "SellingPrice");
 
-        var result = await _validator.ValidateAsync(command);
+    [Fact]
+    public Task Validate_NightPriceZero_Fails() => AssertInvalid(ValidBeverage() with { NightPrice = 0 }, "NightPrice");
 
-        Assert.False(result.IsValid);
-    }
+    [Fact]
+    public Task Validate_NegativeStockThreshold_Fails() => AssertInvalid(ValidBeverage() with { LowStockThreshold = -1 }, "LowStockThreshold");
+
+    [Fact]
+    public Task Validate_AlcoholWithoutVolume_Fails() => AssertInvalid(ValidRum() with { BottleVolumeMl = null }, "BottleVolumeMl");
+
+    [Fact]
+    public Task Validate_AlcoholWithoutPourPrice_Fails() => AssertInvalid(ValidRum() with { PourBottlePrice = null }, "PourBottlePrice");
+
+    [Fact]
+    public Task Validate_AlcoholNotInBottles_Fails() => AssertInvalid(ValidRum() with { BaseUnit = UnitOfMeasure.Milliliter }, "BaseUnit");
+
+    [Fact]
+    public Task Validate_BeverageWithPourPrice_Fails() => AssertInvalid(ValidBeverage() with { PourBottlePrice = 5000 }, "PourBottlePrice");
 }

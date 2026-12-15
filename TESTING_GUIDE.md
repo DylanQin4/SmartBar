@@ -33,7 +33,7 @@ Ce guide t'explique comment écrire tes propres tests en utilisant le code du pr
 │  Vitesse : rapide (~300ms)                              │
 ├─────────────────────────────────────────────────────────┤
 │  SmartBar.Application.IntegrationTests ← INTÉGRATION    │
-│  Dépendances : vraie DB (SQLite in-memory)              │
+│  Dépendances : vraie DB (PostgreSQL, Testcontainers)    │
 │  On teste : workflows complets bout en bout             │
 │  Vitesse : plus lent (~2-3s)                            │
 └─────────────────────────────────────────────────────────┘
@@ -419,10 +419,14 @@ Copie-le tel quel.
 
 ### Principe
 
-On teste un **workflow métier complet** avec une **vraie base de données** (SQLite
-en mémoire). Contrairement aux mocks, ici EF Core exécute de vrais SQL, applique
-les vraies configurations (OwnsOne, HasMany...), et les données persistent entre
+On teste un **workflow métier complet** avec une **vraie base PostgreSQL** (même
+moteur et mêmes migrations qu'en production), lancée dans Docker par Testcontainers.
+Contrairement aux mocks, ici EF Core exécute de vrais SQL, applique les vraies
+configurations (OwnsOne, HasMany, séquences...), et les données persistent entre
 les appels.
+
+**Prérequis :** Docker doit tourner. Avec Docker rootless, le socket
+`$XDG_RUNTIME_DIR/docker.sock` est détecté automatiquement (sinon, définir `DOCKER_HOST`).
 
 ### Quand écrire un test d'intégration ?
 
@@ -438,61 +442,36 @@ les appels.
 
 ### L'infrastructure de test
 
+Fichiers : `tests/SmartBar.Application.IntegrationTests/Infrastructure/`.
+
 ```csharp
-// ───── TestDatabase : crée une DB SQLite en mémoire ─────
+// ───── PostgresFixture : un seul conteneur pour toute l'exécution ─────
+// 1. Démarre postgres:17 (Testcontainers).
+// 2. Crée la base "smartbar_template" et y applique les MIGRATIONS (MigrateAsync),
+//    donc les migrations sont testées elles aussi.
+// 3. Pour chaque test : CREATE DATABASE "test_<guid>" TEMPLATE smartbar_template
+//    → copie instantanée, isolation totale ; supprimée à la fin du test.
 
-public class TestDatabase : IDisposable
-{
-    private readonly SqliteConnection _connection;
-    private readonly DbContextOptions<ApplicationDbContext> _options;
-
-    public TestDatabase()
-    {
-        // SQLite in-memory : la DB existe tant que la connexion est ouverte
-        _connection = new SqliteConnection("DataSource=:memory:");
-        _connection.Open();
-
-        _options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlite(_connection)
-            .Options;
-
-        // EnsureCreated applique le schéma (toutes les configs EF) sans migration
-        using var context = CreateContext();
-        context.Database.EnsureCreated();
-    }
-
-    // Chaque appel retourne un NOUVEAU DbContext sur la MÊME base
-    // → simule le comportement réel où chaque requête HTTP a son propre scope
-    public ApplicationDbContext CreateContext() => new(_options);
-
-    public void Dispose() => _connection.Dispose();
-}
+[CollectionDefinition(PostgresCollection.Name)]
+public sealed class PostgresCollection : ICollectionFixture<PostgresFixture> { ... }
 
 // ───── IntegrationTestBase : base pour tous les tests d'intégration ─────
 
-public abstract class IntegrationTestBase : IDisposable
+public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifetime
 {
-    protected readonly TestDatabase Database;    // la DB
-    protected readonly ApplicationDbContext Context;  // un context par défaut
-    protected readonly IUser User;               // un faux user (mock)
+    protected TestDatabase Database;            // la base du test
+    protected ApplicationDbContext Context;     // un context par défaut
+    protected readonly IUser User;              // un faux user (mock)
 
-    protected IntegrationTestBase()
-    {
-        // Chaque test a sa propre DB → isolation totale entre tests
-        Database = TestDatabase.CreateFresh();
-        Context = Database.CreateContext();
-
-        // On mock juste IUser car il ne dépend pas de la DB
-        User = Substitute.For<IUser>();
-        User.Id.Returns(Guid.NewGuid().ToString());
-    }
-
-    public void Dispose()
-    {
-        Context.Dispose();
-        Database.Dispose();
-    }
+    // Helpers : DayPricing(ctx), NightPricingAt(ctx, heureUtc), Numbers(ctx), SeedCategory()
 }
+
+// Chaque classe de test DOIT porter l'attribut de collection :
+[Collection(PostgresCollection.Name)]
+public class MonWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture) { ... }
+
+// Database.CreateContext() retourne un NOUVEAU DbContext sur la MÊME base
+// → simule le comportement réel où chaque requête HTTP a son propre scope.
 ```
 
 ### Exemple commenté : PurchaseOrderWorkflowTests
@@ -501,7 +480,8 @@ public abstract class IntegrationTestBase : IDisposable
 // Fichier : tests/SmartBar.Application.IntegrationTests/Features/Purchasing/
 //           Commands/PurchaseOrderWorkflowTests.cs
 
-public class PurchaseOrderWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
                                         // ↑ hérite de la base → a Database, Context, User
 {
     // ───── HELPERS : créer les données prérequises ─────

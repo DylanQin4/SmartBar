@@ -22,6 +22,10 @@ namespace SmartBar.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("OrderNumbers");
+
+            modelBuilder.HasSequence("ProductCodes");
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -182,6 +186,9 @@ namespace SmartBar.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("Categories");
                 });
 
@@ -190,11 +197,23 @@ namespace SmartBar.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Barcode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<int>("BaseUnit")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Category")
+                    b.Property<int?>("BottleVolumeMl")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
@@ -203,12 +222,6 @@ namespace SmartBar.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsIngredient")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsSellable")
                         .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("LastModified")
@@ -225,10 +238,23 @@ namespace SmartBar.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int?>("VolumeInMl")
+                    b.Property<int>("Type")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Barcode")
+                        .IsUnique();
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Type");
 
                     b.ToTable("Products");
                 });
@@ -399,6 +425,16 @@ namespace SmartBar.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Suppliers");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                            Created = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            LastModified = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Name = "Walk-in"
+                        });
                 });
 
             modelBuilder.Entity("SmartBar.Domain.Features.Purchasing.Entities.SupplierPayment", b =>
@@ -510,11 +546,58 @@ namespace SmartBar.Infrastructure.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<int>("Unit")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OrderId");
 
                     b.ToTable("OrderLines");
+                });
+
+            modelBuilder.Entity("SmartBar.Domain.Features.Settings.Entities.AppSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("LastModified")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<TimeOnly>("NightEndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly>("NightStartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AppSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                            Created = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            LastModified = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            NightEndTime = new TimeOnly(6, 0, 0),
+                            NightStartTime = new TimeOnly(22, 0, 0),
+                            TimeZoneId = "Indian/Antananarivo"
+                        });
                 });
 
             modelBuilder.Entity("SmartBar.Domain.Features.Stock.Entities.OpenBottle", b =>
@@ -764,6 +847,12 @@ namespace SmartBar.Infrastructure.Migrations
 
             modelBuilder.Entity("SmartBar.Domain.Features.Catalog.Entities.Product", b =>
                 {
+                    b.HasOne("SmartBar.Domain.Features.Catalog.Entities.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.OwnsOne("SmartBar.Domain.Features.Catalog.ValueObjects.Money", "NightPrice", b1 =>
                         {
                             b1.Property<Guid>("ProductId")
@@ -779,6 +868,30 @@ namespace SmartBar.Infrastructure.Migrations
                                 .HasMaxLength(10)
                                 .HasColumnType("character varying(10)")
                                 .HasColumnName("NightPriceCurrency");
+
+                            b1.HasKey("ProductId");
+
+                            b1.ToTable("Products");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProductId");
+                        });
+
+                    b.OwnsOne("SmartBar.Domain.Features.Catalog.ValueObjects.Money", "PourBottlePrice", b1 =>
+                        {
+                            b1.Property<Guid>("ProductId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)")
+                                .HasColumnName("PourBottlePrice");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("PourBottlePriceCurrency");
 
                             b1.HasKey("ProductId");
 
@@ -812,29 +925,29 @@ namespace SmartBar.Infrastructure.Migrations
                                 .HasForeignKey("ProductId");
                         });
 
-                    b.OwnsMany("SmartBar.Domain.Features.Catalog.ValueObjects.UnitConversion", "UnitConversions", b1 =>
+                    b.OwnsMany("SmartBar.Domain.Features.Catalog.Entities.ProductUnit", "Units", b1 =>
                         {
-                            b1.Property<Guid>("Id")
-                                .HasColumnType("uuid");
-
-                            b1.Property<decimal>("Factor")
-                                .HasPrecision(18, 6)
-                                .HasColumnType("numeric(18,6)");
-
-                            b1.Property<int>("FromUnit")
-                                .HasColumnType("integer");
-
                             b1.Property<Guid>("ProductId")
                                 .HasColumnType("uuid");
 
-                            b1.Property<int>("ToUnit")
+                            b1.Property<int>("Unit")
                                 .HasColumnType("integer");
 
-                            b1.HasKey("Id");
+                            b1.Property<decimal?>("NightPrice")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
 
-                            b1.HasIndex("ProductId");
+                            b1.Property<decimal>("QuantityInBaseUnit")
+                                .HasPrecision(18, 4)
+                                .HasColumnType("numeric(18,4)");
 
-                            b1.ToTable("ProductUnitConversions", (string)null);
+                            b1.Property<decimal?>("SellingPrice")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.HasKey("ProductId", "Unit");
+
+                            b1.ToTable("ProductUnits", (string)null);
 
                             b1.WithOwner()
                                 .HasForeignKey("ProductId");
@@ -842,10 +955,12 @@ namespace SmartBar.Infrastructure.Migrations
 
                     b.Navigation("NightPrice");
 
+                    b.Navigation("PourBottlePrice");
+
                     b.Navigation("SellingPrice")
                         .IsRequired();
 
-                    b.Navigation("UnitConversions");
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("SmartBar.Domain.Features.CustomerCredits.Entities.CustomerCreditInvoice", b =>

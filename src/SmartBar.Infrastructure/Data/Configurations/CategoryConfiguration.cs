@@ -10,6 +10,7 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.Property(c => c.Name)
             .IsRequired()
             .HasMaxLength(100);
+        builder.HasIndex(c => c.Name).IsUnique();
         builder.Property(c => c.Description)
             .HasMaxLength(250);
     }

@@ -1,5 +1,6 @@
 ﻿using CleanArchitecture.Infrastructure.Data.Interceptors;
 using SmartBar.Infrastructure.Data;
+using SmartBar.Infrastructure.Data.Sequences;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -28,6 +29,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
 
         builder.Services.AddScoped<ApplicationDbContextInitialiser>();
+        builder.Services.AddScoped<INumberSequence, DatabaseNumberSequence>();
 
         builder.Services.AddAuthentication()
             .AddBearerToken(IdentityConstants.BearerScheme);
