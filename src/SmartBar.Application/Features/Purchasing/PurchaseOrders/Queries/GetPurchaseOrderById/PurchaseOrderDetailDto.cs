@@ -32,4 +32,5 @@ public record SupplierPaymentDto(
     Guid Id,
     decimal Amount,
     PaymentMethod PaymentMethod,
-    DateTime PaidAt);
+    DateTime PaidAt,
+    bool PaidFromTill);

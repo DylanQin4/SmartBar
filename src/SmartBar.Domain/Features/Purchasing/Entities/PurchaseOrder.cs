@@ -48,7 +48,7 @@ public class PurchaseOrder : AggregateRoot
         return line;
     }
 
-    public SupplierPayment AddPayment(Money amount, PaymentMethod method, DateTime paidAt)
+    public SupplierPayment AddPayment(Money amount, PaymentMethod method, DateTime paidAt, bool paidFromTill = false)
     {
         Guard.AgainstNegativeOrZero(amount.Amount, nameof(amount));
 
@@ -56,7 +56,7 @@ public class PurchaseOrder : AggregateRoot
             throw new InvalidOperationException(
                 $"Payment amount ({amount.Amount}) exceeds remaining amount ({RemainingAmount.Amount})");
 
-        var payment = new SupplierPayment(amount, method, paidAt);
+        var payment = new SupplierPayment(amount, method, paidAt, paidFromTill);
         _payments.Add(payment);
         RecalculateAmounts();
         return payment;

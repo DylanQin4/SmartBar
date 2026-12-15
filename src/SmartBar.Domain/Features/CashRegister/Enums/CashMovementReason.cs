@@ -1,9 +1,6 @@
-namespace SmartBar.Domain.Features.CashRegister.Enums;
+﻿namespace SmartBar.Domain.Features.CashRegister.Enums;
 
-/// <summary>
-/// Why money moved. Supplier payments are deliberately absent: they are paid
-/// outside the till (from the bank, the owner's reserve...).
-/// </summary>
+/// <summary>Why money moved in or out of the till.</summary>
 public enum CashMovementReason
 {
     OrderPayment = 0,
@@ -17,5 +14,8 @@ public enum CashMovementReason
     /// Cash brought into the till (In) or taken out of it (Out) without a sale or an expense:
     /// change top-up from a reserve, excess cash put aside. Where it comes from or goes to is a free note.
     /// </summary>
-    CashTransfer = 6
+    CashTransfer = 6,
+
+    /// <summary>A supplier paid from the till (e.g. a supplier passing by, paid on the spot).</summary>
+    SupplierPayment = 7
 }

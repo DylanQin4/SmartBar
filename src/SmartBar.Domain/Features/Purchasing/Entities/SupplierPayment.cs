@@ -10,9 +10,12 @@ public class SupplierPayment : BaseEntity
     public PaymentMethod PaymentMethod { get; private set; }
     public DateTime PaidAt { get; private set; }
 
+    /// <summary>True when the money came out of the till (a cash movement records it).</summary>
+    public bool PaidFromTill { get; private set; }
+
     private SupplierPayment() { } // EF Core
 
-    internal SupplierPayment(Money amount, PaymentMethod method, DateTime paidAt)
+    internal SupplierPayment(Money amount, PaymentMethod method, DateTime paidAt, bool paidFromTill)
     {
         Guard.AgainstNegativeOrZero(amount.Amount, nameof(amount));
 
@@ -20,5 +23,6 @@ public class SupplierPayment : BaseEntity
         Amount = amount;
         PaymentMethod = method;
         PaidAt = paidAt;
+        PaidFromTill = paidFromTill;
     }
 }

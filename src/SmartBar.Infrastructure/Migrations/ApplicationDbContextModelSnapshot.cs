@@ -558,6 +558,9 @@ namespace SmartBar.Infrastructure.Migrations
                     b.Property<DateTime>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("PaidFromTill")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PaymentMethod")
                         .HasColumnType("integer");
 

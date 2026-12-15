@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SmartBar.Application.Features.CashRegister.Commands.OpenCashSession;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddPurchaseLine;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddSupplierPayment;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.CancelPurchaseOrder;
@@ -6,6 +7,7 @@ using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.CreatePur
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.CreateSupplier;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.IntegrationTests.Infrastructure;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Purchasing.Enums;
@@ -97,7 +99,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // 3. Partial payment (5,000)
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddSupplierPaymentCommandHandler(ctx);
+            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx));
             await handler.Handle(
                 new AddSupplierPaymentCommand
                 {
@@ -120,7 +122,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // 4. Full payment (remaining 5,000)
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddSupplierPaymentCommandHandler(ctx);
+            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx));
             await handler.Handle(
                 new AddSupplierPaymentCommand
                 {
@@ -227,5 +229,73 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
             var order = await ctx.PurchaseOrders.FirstAsync(o => o.Id == orderId);
             Assert.Equal(PurchaseStatus.Cancelled, order.Status);
         }
+    }
+
+    private async Task<Guid> SeedPurchaseOf10000()
+    {
+        var supplierId = await SeedSupplier();
+        var productId = await SeedProduct();
+        using var ctx = Database.CreateContext();
+        var orderId = await new CreatePurchaseOrderCommandHandler(ctx).Handle(
+            new CreatePurchaseOrderCommand { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow }, CancellationToken.None);
+        await new AddPurchaseLineCommandHandler(ctx).Handle(new AddPurchaseLineCommand
+            { PurchaseOrderId = orderId, ProductId = productId, Quantity = 10, Unit = UnitOfMeasure.Piece, UnitPrice = 1000 },
+            CancellationToken.None);
+        return orderId;
+    }
+
+    private async Task<Guid> PayCash(Guid orderId, decimal amount, bool fromTill)
+    {
+        using var ctx = Database.CreateContext();
+        return await new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx)).Handle(new AddSupplierPaymentCommand
+        {
+            PurchaseOrderId = orderId, Amount = amount, PaymentMethod = PaymentMethod.Cash,
+            PaidAt = DateTime.UtcNow, PaidFromTill = fromTill
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Payment_FromTill_TakesCashOutOfTheOpenSession()
+    {
+        var orderId = await SeedPurchaseOf10000();
+        using (var ctx = Database.CreateContext())
+        {
+            await new OpenCashSessionCommandHandler(ctx, User, new FixedTimeProvider(DayTimeUtc))
+                .Handle(new OpenCashSessionCommand { OpeningFloat = 20_000 }, CancellationToken.None);
+        }
+
+        var paymentId = await PayCash(orderId, 6_000, fromTill: true);
+
+        using var verify = Database.CreateContext();
+        var session = await verify.CashSessions.Include(s => s.Movements).SingleAsync();
+        var movement = Assert.Single(session.Movements);
+        Assert.Equal(CashMovementReason.SupplierPayment, movement.Reason);
+        Assert.Equal(CashDirection.Out, movement.Direction);
+        Assert.Equal(paymentId, movement.ReferenceId);
+        Assert.Equal(14_000, session.ExpectedCashNow());
+        Assert.True((await verify.SupplierPayments.SingleAsync()).PaidFromTill);
+    }
+
+    [Fact]
+    public async Task Payment_FromTill_WithoutOpenSession_IsRefusedAndNothingSaved()
+    {
+        var orderId = await SeedPurchaseOf10000();
+
+        await Assert.ThrowsAsync<BuisnessRuleException>(() => PayCash(orderId, 6_000, fromTill: true));
+
+        using var verify = Database.CreateContext();
+        Assert.Empty(await verify.SupplierPayments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Payment_OutsideTill_RecordsNoCashMovement()
+    {
+        var orderId = await SeedPurchaseOf10000();
+
+        await PayCash(orderId, 6_000, fromTill: false);
+
+        using var verify = Database.CreateContext();
+        Assert.False((await verify.SupplierPayments.SingleAsync()).PaidFromTill);
+        Assert.Empty(await verify.CashMovements.ToListAsync());
     }
 }
