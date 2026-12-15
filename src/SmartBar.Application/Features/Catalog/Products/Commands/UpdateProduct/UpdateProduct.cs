@@ -1,5 +1,6 @@
-using SmartBar.Application.Common.Interfaces;
+﻿using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.Catalog.Products.Common;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 
@@ -30,6 +31,11 @@ public class UpdateProductCommandHandler(IApplicationDbContext context)
 
         Guard.Against.NotFound(request.Id, entity);
 
+        // Stock, purchases and sales are recorded in the base unit: changing it would corrupt them.
+        if (entity.ChangesStockUnit(request.Type, request.BaseUnit) && await HasHistoryAsync(entity.Id, cancellationToken))
+            throw new BuisnessRuleException(
+                "The base unit or stock tracking cannot change once the product has stock, purchases or sales.");
+
         entity.Update(
             request.Name,
             request.CategoryId,
@@ -44,4 +50,10 @@ public class UpdateProductCommandHandler(IApplicationDbContext context)
 
         await context.SaveChangesAsync(cancellationToken);
     }
+
+    private async Task<bool> HasHistoryAsync(Guid productId, CancellationToken cancellationToken)
+        => await context.StockMovements.AnyAsync(m => m.ProductId == productId, cancellationToken)
+           || await context.StockItems.AnyAsync(s => s.ProductId == productId, cancellationToken)
+           || await context.PurchaseLines.AnyAsync(l => l.ProductId == productId, cancellationToken)
+           || await context.OrderLines.AnyAsync(l => l.ProductId == productId, cancellationToken);
 }

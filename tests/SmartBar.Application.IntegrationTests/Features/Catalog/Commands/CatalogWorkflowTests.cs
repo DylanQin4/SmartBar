@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using SmartBar.Application.Features.Catalog.Products.Commands.UpdateProduct;
+using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.Catalog.Categories.Commands.DeleteCategory;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.Features.Catalog.Products.Commands.SetProductUnits;
@@ -148,6 +149,27 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
         await Assert.ThrowsAsync<BuisnessRuleException>(() => new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
             new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1, Unit = UnitOfMeasure.Crate },
             CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateProduct_ChangingBaseUnitAfterSale_IsRejected()
+    {
+        var categoryId = await SeedCategory();
+        var productId = await CreateProduct(categoryId, "Savon", ProductType.Grocery);
+        var orderId = await CreateOrder();
+        using (var ctx = Database.CreateContext())
+        {
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
+                new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 2 }, CancellationToken.None);
+        }
+
+        using var update = Database.CreateContext();
+        await Assert.ThrowsAsync<BuisnessRuleException>(() => new UpdateProductCommandHandler(update).Handle(
+            new UpdateProductCommand
+            {
+                Id = productId, Name = "Savon", CategoryId = categoryId, Type = ProductType.Grocery,
+                BaseUnit = UnitOfMeasure.Pack, SellingPrice = 500
+            }, CancellationToken.None));
     }
 
     [Fact]

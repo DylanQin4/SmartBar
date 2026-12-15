@@ -174,6 +174,37 @@ public class ProductTests
     }
 
     [Fact]
+    public void Update_ChangingBaseUnitWhileUnitsDefined_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
+            ProductType.Cigarette, UnitOfMeasure.Bottle, new Money(200), null, 0));
+    }
+
+    [Fact]
+    public void Update_ToNonStockableTypeWhileUnitsDefined_Throws()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
+            ProductType.Snack, UnitOfMeasure.Piece, new Money(200), null, 0));
+    }
+
+    [Fact]
+    public void Update_SameStockUnitWhileUnitsDefined_Succeeds()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
+
+        product.Update("Boston", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece, new Money(250), null, 5);
+
+        Assert.Equal(250, product.SellingPrice.Amount);
+    }
+
+    [Fact]
     public void Update_ToBaseUnitAlreadyDeclaredAsUnit_Throws()
     {
         var product = Cigarette();

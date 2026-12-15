@@ -121,6 +121,10 @@ public class Product : AggregateRoot
             throw new ArgumentException("Bottle volume and pour bottle price are only allowed for alcohol products.");
         }
 
+        // Unit quantities are expressed in the base unit: they would silently become wrong.
+        if (_units.Count > 0 && ChangesStockUnit(type, baseUnit))
+            throw new BuisnessRuleException("The base unit or stock tracking cannot change while units are defined. Remove the units first.");
+
         if (_units.Any(u => u.Unit == baseUnit))
             throw new BuisnessRuleException("The base unit cannot also be declared as an alternative unit.");
 
@@ -135,6 +139,13 @@ public class Product : AggregateRoot
         BottleVolumeMl = bottleVolumeMl;
         PourBottlePrice = pourBottlePrice;
     }
+
+    /// <summary>
+    /// True if updating to <paramref name="type"/>/<paramref name="baseUnit"/> changes the unit stock is
+    /// counted in, or whether the product is stocked at all. Not allowed once quantities exist in that unit.
+    /// </summary>
+    public bool ChangesStockUnit(ProductType type, UnitOfMeasure baseUnit)
+        => baseUnit != BaseUnit || IsStockableType(type) != IsStockable;
 
     public void SetUnits(IEnumerable<ProductUnit> units)
     {
