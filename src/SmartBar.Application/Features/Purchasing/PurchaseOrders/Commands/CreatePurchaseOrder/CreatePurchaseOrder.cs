@@ -9,7 +9,7 @@ public record CreatePurchaseOrderCommand : IRequest<Guid>
     public DateTime PurchaseDate { get; init; }
 }
 
-public class CreatePurchaseOrderCommandHandler(IApplicationDbContext context, IUser user)
+public class CreatePurchaseOrderCommandHandler(IApplicationDbContext context)
     : IRequestHandler<CreatePurchaseOrderCommand, Guid>
 {
     public async Task<Guid> Handle(CreatePurchaseOrderCommand request, CancellationToken cancellationToken)
@@ -19,9 +19,7 @@ public class CreatePurchaseOrderCommandHandler(IApplicationDbContext context, IU
 
         Guard.Against.NotFound(request.SupplierId, supplier);
 
-        var userId = Guid.TryParse(user.Id, out var parsedId) ? parsedId : Guid.Empty;
-
-        var entity = PurchaseOrder.Create(request.SupplierId, request.PurchaseDate, userId);
+        var entity = PurchaseOrder.Create(request.SupplierId, request.PurchaseDate);
 
         context.PurchaseOrders.Add(entity);
         await context.SaveChangesAsync(cancellationToken);

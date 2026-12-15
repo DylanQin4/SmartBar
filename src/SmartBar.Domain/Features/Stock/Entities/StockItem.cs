@@ -22,6 +22,7 @@ public class StockItem : AggregateRoot
         };
     }
 
+    /// <summary>Applies a movement. Stock may go negative (sales are never blocked); it is flagged and fixed by inventory.</summary>
     public void ApplyMovement(decimal quantity, StockDirection direction)
     {
         Guard.AgainstNegativeOrZero(quantity, nameof(quantity));
@@ -30,7 +31,6 @@ public class StockItem : AggregateRoot
         {
             StockDirection.In => QuantityOnHand + quantity,
             StockDirection.Out => QuantityOnHand - quantity,
-            StockDirection.Adjust => quantity,
             _ => throw new InvalidOperationException($"Unknown stock direction: {direction}")
         };
 
@@ -38,4 +38,6 @@ public class StockItem : AggregateRoot
     }
 
     public bool IsLowStock(int threshold) => QuantityOnHand <= threshold;
+
+    public bool IsNegative => QuantityOnHand < 0;
 }

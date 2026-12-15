@@ -54,7 +54,7 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
         Guid orderId;
         {
             using var ctx = Database.CreateContext();
-            var handler = new CreatePurchaseOrderCommandHandler(ctx, User);
+            var handler = new CreatePurchaseOrderCommandHandler(ctx);
             orderId = await handler.Handle(
                 new CreatePurchaseOrderCommand { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
                 CancellationToken.None);
@@ -150,7 +150,7 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
         Guid orderId;
         {
             using var ctx = Database.CreateContext();
-            var handler = new CreatePurchaseOrderCommandHandler(ctx, User);
+            var handler = new CreatePurchaseOrderCommandHandler(ctx);
             orderId = await handler.Handle(
                 new CreatePurchaseOrderCommand { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
                 CancellationToken.None);
@@ -164,7 +164,7 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
                 new AddPurchaseLineCommand
                 {
                     PurchaseOrderId = orderId, ProductId = productId,
-                    Quantity = 24, Unit = UnitOfMeasure.Bottle, UnitPrice = 3000
+                    Quantity = 24, Unit = UnitOfMeasure.Piece, UnitPrice = 3000
                 },
                 CancellationToken.None);
         }
@@ -176,7 +176,7 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
                 new AddPurchaseLineCommand
                 {
                     PurchaseOrderId = orderId, ProductId = productId,
-                    Quantity = 10, Unit = UnitOfMeasure.Pack, UnitPrice = 5000
+                    Quantity = 10, Unit = UnitOfMeasure.Piece, UnitPrice = 5000
                 },
                 CancellationToken.None);
         }
@@ -194,10 +194,10 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
             Assert.Equal(122000m, order.RemainingAmount.Amount);
             Assert.Equal(PurchaseStatus.Pending, order.Status);
 
-            var bottleLine = order.Lines.First(l => l.Unit == UnitOfMeasure.Bottle);
-            Assert.Equal(72000m, bottleLine.LineTotal.Amount);
-            Assert.Equal(3000m, bottleLine.UnitPrice.Amount);
-            Assert.Equal(24m, bottleLine.RemainingQuantity);
+            var firstLine = order.Lines.First(l => l.UnitPrice.Amount == 3000m);
+            Assert.Equal(72000m, firstLine.LineTotal.Amount);
+            Assert.Equal(3000m, firstLine.UnitPrice.Amount);
+            Assert.Equal(24m, firstLine.RemainingQuantity);
         }
     }
 
@@ -209,7 +209,7 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
         Guid orderId;
         {
             using var ctx = Database.CreateContext();
-            var handler = new CreatePurchaseOrderCommandHandler(ctx, User);
+            var handler = new CreatePurchaseOrderCommandHandler(ctx);
             orderId = await handler.Handle(
                 new CreatePurchaseOrderCommand { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow },
                 CancellationToken.None);

@@ -8,7 +8,7 @@ public class PurchaseLineTests
 {
     private static PurchaseLine CreateLineViaOrder(decimal quantity = 10, decimal unitPrice = 1000)
     {
-        var order = PurchaseOrder.Create(Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid());
+        var order = PurchaseOrder.Create(Guid.NewGuid(), DateTime.UtcNow);
         return order.AddLine(Guid.NewGuid(), quantity, UnitOfMeasure.Piece, new Money(unitPrice));
     }
 

@@ -25,7 +25,6 @@ public static class PurchaseOrderMapper
             entity.RemainingAmount.Amount,
             entity.Status,
             entity.PurchaseDate,
-            entity.CreatedByUserId,
             entity.Lines.Select(l => new PurchaseLineDto(
                 l.Id, l.ProductId, l.Quantity, l.RemainingQuantity,
                 l.Unit, l.UnitPrice.Amount, l.LineTotal.Amount)).ToList(),

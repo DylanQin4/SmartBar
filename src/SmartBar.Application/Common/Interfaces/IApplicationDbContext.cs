@@ -1,5 +1,8 @@
 using SmartBar.Domain.Features.Catalog.Entities;
+using SmartBar.Domain.Features.CustomerCredits.Entities;
+using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Purchasing.Entities;
+using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
 
 namespace SmartBar.Application.Common.Interfaces;
@@ -8,10 +11,14 @@ public interface IApplicationDbContext
 {
     DbSet<Category> Categories { get; }
     DbSet<Product> Products { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<CustomerCreditInvoice> CustomerCreditInvoices { get; }
     DbSet<Supplier> Suppliers { get; }
     DbSet<PurchaseOrder> PurchaseOrders { get; }
     DbSet<PurchaseLine> PurchaseLines { get; }
     DbSet<SupplierPayment> SupplierPayments { get; }
+    DbSet<Order> Orders { get; }
+    DbSet<OrderLine> OrderLines { get; }
     DbSet<StockItem> StockItems { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<OpenBottle> OpenBottles { get; }

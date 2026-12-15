@@ -16,21 +16,19 @@ public class PurchaseOrder : AggregateRoot
     public Money RemainingAmount { get; private set; } = Money.Zero();
     public PurchaseStatus Status { get; private set; }
     public DateTime PurchaseDate { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
 
     public IReadOnlyList<PurchaseLine> Lines => _lines.AsReadOnly();
     public IReadOnlyList<SupplierPayment> Payments => _payments.AsReadOnly();
 
     private PurchaseOrder() { }
 
-    public static PurchaseOrder Create(Guid supplierId, DateTime purchaseDate, Guid createdByUserId)
+    public static PurchaseOrder Create(Guid supplierId, DateTime purchaseDate)
     {
         return new PurchaseOrder
         {
             Id = Guid.NewGuid(),
             SupplierId = supplierId,
             PurchaseDate = purchaseDate,
-            CreatedByUserId = createdByUserId,
             Status = PurchaseStatus.Pending,
             TotalAmount = Money.Zero(),
             PaidAmount = Money.Zero(),

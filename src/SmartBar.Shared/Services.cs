@@ -1,7 +1,7 @@
-﻿namespace SmartBar.Shared;
+namespace SmartBar.Shared;
 
 public static class Services
 {
-    public const string SqlServer = "SmartBarDb";
-    public const string Sqlite = "SmartBarLocal";
+    /// <summary>Connection string key of the PostgreSQL database.</summary>
+    public const string Database = "SmartBarDb";
 }

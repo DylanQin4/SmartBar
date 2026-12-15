@@ -16,7 +16,7 @@ public record AddPurchaseLineCommand : IRequest<Guid>
     public decimal UnitPrice { get; init; }
 }
 
-public class AddPurchaseLineCommandHandler(IApplicationDbContext context, IUser user)
+public class AddPurchaseLineCommandHandler(IApplicationDbContext context)
     : IRequestHandler<AddPurchaseLineCommand, Guid>
 {
     public async Task<Guid> Handle(AddPurchaseLineCommand request, CancellationToken cancellationToken)
@@ -39,8 +39,6 @@ public class AddPurchaseLineCommandHandler(IApplicationDbContext context, IUser 
 
         // Stock: convert to base unit and create movement
         var baseQty = product.ConvertToBaseUnit(request.Quantity, request.Unit);
-        var userId = Guid.TryParse(user.Id, out var parsedId) ? parsedId : Guid.Empty;
-
         var movement = StockMovement.Create(
             request.ProductId,
             baseQty,
@@ -49,8 +47,7 @@ public class AddPurchaseLineCommandHandler(IApplicationDbContext context, IUser 
             nameof(PurchaseOrder),
             order.Id,
             unitPrice,
-            null,
-            userId);
+            null);
 
         context.StockMovements.Add(movement);
 

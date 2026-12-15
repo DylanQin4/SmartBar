@@ -1,10 +1,14 @@
+using SmartBar.Infrastructure.Data.Converters;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Infrastructure.Identity;
 using SmartBar.Domain.Features.Catalog.Entities;
+using SmartBar.Domain.Features.CustomerCredits.Entities;
+using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Purchasing.Entities;
+using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
 
 namespace SmartBar.Infrastructure.Data;
@@ -15,13 +19,25 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerCreditInvoice> CustomerCreditInvoices => Set<CustomerCreditInvoice>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseLine> PurchaseLines => Set<PurchaseLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<StockItem> StockItems => Set<StockItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<OpenBottle> OpenBottles => Set<OpenBottle>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
