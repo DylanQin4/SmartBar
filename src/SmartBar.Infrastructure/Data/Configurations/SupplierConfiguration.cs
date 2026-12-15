@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartBar.Domain.Features.Purchasing.Entities;
+using SmartBar.Infrastructure.Data.Seeds;
 
 namespace SmartBar.Infrastructure.Data.Configurations;
 
@@ -14,5 +15,7 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
 
         builder.Property(s => s.Phone)
             .HasMaxLength(50);
+
+        builder.HasData(Supplier.CreateWalkIn().WithSeedAudit());
     }
 }
