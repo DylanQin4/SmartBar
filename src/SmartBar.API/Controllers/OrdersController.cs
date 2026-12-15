@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderLine;
+using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderPayment;
 using SmartBar.Application.Features.Sales.Orders.Commands.CloseOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.RemoveOrderLine;
 using SmartBar.Application.Features.Sales.Orders.Queries.GetOrderById;
 using SmartBar.Application.Features.Sales.Orders.Queries.GetOrders;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.API.Controllers;
@@ -56,6 +58,15 @@ public class OrdersController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id:guid}/payments")]
+    public async Task<ActionResult<Guid>> AddPayment(Guid id, AddOrderPaymentRequest request, CancellationToken cancellationToken)
+    {
+        var paymentId = await sender.Send(
+            new AddOrderPaymentCommand { OrderId = id, Amount = request.Amount, Method = request.Method },
+            cancellationToken);
+        return Ok(paymentId);
+    }
+
     [HttpPut("{id:guid}/close")]
     public async Task<ActionResult<CloseOrderResult>> Close(Guid id, [FromBody] CloseOrderRequest? request, CancellationToken cancellationToken)
     {
@@ -69,5 +80,7 @@ public class OrdersController(ISender sender) : ControllerBase
         return Ok(result);
     }
 }
+
+public record AddOrderPaymentRequest(decimal Amount, PaymentMethod Method);
 
 public record CloseOrderRequest(Guid? CustomerId);

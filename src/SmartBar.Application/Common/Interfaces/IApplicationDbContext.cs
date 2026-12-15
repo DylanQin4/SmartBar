@@ -21,6 +21,7 @@ public interface IApplicationDbContext
     DbSet<SupplierPayment> SupplierPayments { get; }
     DbSet<Order> Orders { get; }
     DbSet<OrderLine> OrderLines { get; }
+    DbSet<OrderPayment> OrderPayments { get; }
     DbSet<StockItem> StockItems { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<OpenBottle> OpenBottles { get; }

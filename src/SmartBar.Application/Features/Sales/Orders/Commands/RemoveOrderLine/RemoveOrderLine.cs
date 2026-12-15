@@ -11,6 +11,7 @@ public class RemoveOrderLineCommandHandler(IApplicationDbContext context)
     {
         var order = await context.Orders
             .Include(o => o.Lines)
+            .Include(o => o.Payments)
             .SingleOrDefaultAsync(o => o.Id == request.OrderId, cancellationToken);
 
         Guard.Against.NotFound(request.OrderId, order);

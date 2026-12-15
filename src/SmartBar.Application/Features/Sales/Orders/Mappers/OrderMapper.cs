@@ -44,6 +44,10 @@ public static class OrderMapper
                 l.StockEquivalentQty,
                 l.LineTotal.Amount,
                 l.AddedAt)).ToList(),
+            entity.Payments
+                .OrderBy(p => p.PaidAt)
+                .Select(p => new OrderPaymentDto(p.Id, p.Amount, p.Method, p.PaidAt, p.CashSessionId))
+                .ToList(),
             entity.Created,
             entity.CreatedBy,
             entity.LastModified,
