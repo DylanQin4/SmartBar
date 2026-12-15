@@ -9,6 +9,7 @@ using SmartBar.Domain.Features.CustomerCredits.Entities;
 using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Purchasing.Entities;
 using SmartBar.Domain.Features.Sales.Entities;
+using SmartBar.Domain.Features.Settings.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
 
 namespace SmartBar.Infrastructure.Data;
@@ -30,6 +31,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<StockItem> StockItems => Set<StockItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<OpenBottle> OpenBottles => Set<OpenBottle>();
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

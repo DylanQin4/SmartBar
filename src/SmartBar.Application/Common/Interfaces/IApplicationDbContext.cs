@@ -3,6 +3,7 @@ using SmartBar.Domain.Features.CustomerCredits.Entities;
 using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Purchasing.Entities;
 using SmartBar.Domain.Features.Sales.Entities;
+using SmartBar.Domain.Features.Settings.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
 
 namespace SmartBar.Application.Common.Interfaces;
@@ -22,6 +23,7 @@ public interface IApplicationDbContext
     DbSet<StockItem> StockItems { get; }
     DbSet<StockMovement> StockMovements { get; }
     DbSet<OpenBottle> OpenBottles { get; }
+    DbSet<AppSettings> AppSettings { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
