@@ -22,7 +22,7 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
     private async Task<Guid> CreateProduct(Guid categoryId, string name, ProductType type = ProductType.Cigarette)
     {
         using var ctx = Database.CreateContext();
-        return await new CreateProductCommandHandler(ctx).Handle(new CreateProductCommand
+        return await new CreateProductCommandHandler(ctx, Numbers(ctx)).Handle(new CreateProductCommand
         {
             Name = name,
             CategoryId = categoryId,
@@ -61,7 +61,7 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
     private async Task<Guid> CreateOrder()
     {
         using var ctx = Database.CreateContext();
-        return await new CreateOrderCommandHandler(ctx).Handle(
+        return await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
             new CreateOrderCommand { Label = "Comptoir" }, CancellationToken.None);
     }
 
@@ -77,6 +77,17 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
         Assert.Equal(["PRD-0001", "PRD-0002"], codes);
     }
 
+    [Fact]
+    public async Task CreateProduct_Concurrently_AllCodesAreUnique()
+    {
+        var categoryId = await SeedCategory();
+
+        await Task.WhenAll(Enumerable.Range(1, 20).Select(i => CreateProduct(categoryId, $"Produit {i}")));
+
+        using var verify = Database.CreateContext();
+        var codes = await verify.Products.Select(p => p.Code).ToListAsync();
+        Assert.Equal(20, codes.Distinct().Count());
+    }
 
     [Fact]
     public async Task PurchasePack_AddsPiecesToStock_WithUnitCostPerPiece()

@@ -26,6 +26,7 @@ public class MediatorPipelineTests
         services.AddSingleton(Substitute.For<IUser>());
         services.AddSingleton(Substitute.For<IIdentityService>());
         services.AddSingleton(_context);
+        services.AddSingleton(Substitute.For<INumberSequence>());
 
         return services.BuildServiceProvider().CreateScope().ServiceProvider.GetRequiredService<ISender>();
     }

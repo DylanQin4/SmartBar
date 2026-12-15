@@ -33,6 +33,9 @@ public class Product : AggregateRoot
 
     private Product() { }
 
+    /// <summary>Formats a sequence value as a product code: 1 → PRD-0001.</summary>
+    public static string FormatCode(long sequenceValue) => $"PRD-{sequenceValue:0000}";
+
     public static bool IsStockableType(ProductType type)
         => type is not (ProductType.Snack or ProductType.Deposit or ProductType.Penalty);
 

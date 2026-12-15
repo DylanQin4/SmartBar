@@ -20,63 +20,29 @@ public record CreateProductCommand : IRequest<Guid>, IProductFields
     public decimal? PourBottlePrice { get; init; }
 }
 
-public class CreateProductCommandHandler(IApplicationDbContext context)
+public class CreateProductCommandHandler(IApplicationDbContext context, INumberSequence sequence)
     : IRequestHandler<CreateProductCommand, Guid>
 {
-    private const string CodePrefix = "PRD-";
-    private const int MaxAttempts = 5;
-
     public async Task<Guid> Handle(CreateProductCommand request, CancellationToken cancellationToken)
     {
-        var dbContext = (DbContext)context;
+        var code = Product.FormatCode(await sequence.NextAsync(NumberSequence.ProductCode, cancellationToken));
 
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
-        {
-            var code = await GenerateNextCode(cancellationToken);
+        var entity = Product.Create(
+            code,
+            request.Name,
+            request.CategoryId,
+            request.Type,
+            request.BaseUnit,
+            new Money(request.SellingPrice),
+            request.NightPrice.ToMoney(),
+            request.LowStockThreshold,
+            request.Barcode,
+            request.BottleVolumeMl,
+            request.PourBottlePrice.ToMoney());
 
-            var entity = Product.Create(
-                code,
-                request.Name,
-                request.CategoryId,
-                request.Type,
-                request.BaseUnit,
-                new Money(request.SellingPrice),
-                request.NightPrice.ToMoney(),
-                request.LowStockThreshold,
-                request.Barcode,
-                request.BottleVolumeMl,
-                request.PourBottlePrice.ToMoney());
+        context.Products.Add(entity);
+        await context.SaveChangesAsync(cancellationToken);
 
-            context.Products.Add(entity);
-
-            try
-            {
-                await context.SaveChangesAsync(cancellationToken);
-                return entity.Id;
-            }
-            catch (DbUpdateException) when (attempt < MaxAttempts)
-            {
-                // Concurrent creation took the same code: retry with the next one.
-                dbContext.Entry(entity).State = EntityState.Detached;
-            }
-        }
-
-        throw new InvalidOperationException("Unable to allocate a unique product code");
-    }
-
-    private async Task<string> GenerateNextCode(CancellationToken cancellationToken)
-    {
-        var codes = await context.Products
-            .AsNoTracking()
-            .Where(p => p.Code.StartsWith(CodePrefix))
-            .Select(p => p.Code)
-            .ToListAsync(cancellationToken);
-
-        var max = codes
-            .Select(c => int.TryParse(c[CodePrefix.Length..], out var n) ? n : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-
-        return $"{CodePrefix}{max + 1:0000}";
+        return entity.Id;
     }
 }

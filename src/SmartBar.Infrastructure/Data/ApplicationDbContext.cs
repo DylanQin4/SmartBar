@@ -1,4 +1,5 @@
 using SmartBar.Infrastructure.Data.Converters;
+using SmartBar.Infrastructure.Data.Sequences;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -45,6 +46,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     {
         base.OnModelCreating(builder);
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        SequenceNames.Configure(builder);
 
         // EF: never generate Ids.
         foreach (var entityType in builder.Model.GetEntityTypes())

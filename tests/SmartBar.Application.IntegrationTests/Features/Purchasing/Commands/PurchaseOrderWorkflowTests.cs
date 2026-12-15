@@ -30,7 +30,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
     private async Task<Guid> SeedProduct()
     {
         using var ctx = Database.CreateContext();
-        var handler = new CreateProductCommandHandler(ctx);
+        var handler = new CreateProductCommandHandler(ctx, Numbers(ctx));
         return await handler.Handle(
             new CreateProductCommand
             {

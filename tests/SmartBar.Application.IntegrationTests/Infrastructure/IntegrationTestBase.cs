@@ -4,6 +4,7 @@ using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.Settings.Services;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Infrastructure.Data;
+using SmartBar.Infrastructure.Data.Sequences;
 
 namespace SmartBar.Application.IntegrationTests.Infrastructure;
 
@@ -47,6 +48,8 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
         => new NightPricing(ctx, new FixedTimeProvider(utcNow), NullLogger<NightPricing>.Instance);
 
     protected static INightPricing DayPricing(ApplicationDbContext ctx) => NightPricingAt(ctx, DayTimeUtc);
+
+    protected static INumberSequence Numbers(ApplicationDbContext ctx) => new DatabaseNumberSequence(ctx);
 
     protected async Task<Guid> SeedCategory(string name = "Boissons")
     {

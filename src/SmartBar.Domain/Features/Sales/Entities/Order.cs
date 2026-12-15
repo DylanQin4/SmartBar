@@ -25,6 +25,9 @@ public class Order : AggregateRoot
 
     private Order() { }
 
+    /// <summary>Formats a sequence value as an order number: 1 → CMD-00001.</summary>
+    public static string FormatNumber(long sequenceValue) => $"CMD-{sequenceValue:00000}";
+
     public static Order Create(string number, string label, Guid? customerId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(number);
