@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using NSubstitute;
+using SmartBar.Application.Common.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.CashRegister.Commands.AddCashTransfer;
 using SmartBar.Application.Features.CashRegister.Commands.CloseCashSession;
 using SmartBar.Application.Features.CashRegister.Commands.OpenCashSession;
@@ -74,6 +76,17 @@ public class CashRegisterWorkflowTests(PostgresFixture fixture) : IntegrationTes
         await Open();
 
         await Assert.ThrowsAsync<ConflictException>(() => Open());
+    }
+
+    [Fact]
+    public async Task Open_SaveFailsForAnotherReason_IsNotReportedAsAlreadyOpen()
+    {
+        var user = Substitute.For<IUser>();
+        user.Id.Returns(new string('x', 451)); // longer than the OpenedBy column
+
+        using var ctx = Database.CreateContext();
+        await Assert.ThrowsAsync<DbUpdateException>(() => new OpenCashSessionCommandHandler(ctx, user, Clock)
+            .Handle(new OpenCashSessionCommand { OpeningFloat = 0 }, CancellationToken.None));
     }
 
     [Fact]

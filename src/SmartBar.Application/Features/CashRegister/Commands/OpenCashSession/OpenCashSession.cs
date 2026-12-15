@@ -1,4 +1,4 @@
-using SmartBar.Application.Common.Interfaces;
+﻿using SmartBar.Application.Common.Interfaces;
 using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Entities;
 using SmartBar.Domain.Features.CashRegister.Enums;
@@ -38,10 +38,16 @@ public class OpenCashSessionCommandHandler(IApplicationDbContext context, IUser 
         }
         catch (DbUpdateException)
         {
-            // Two openings at the same time: the unique index on open sessions rejects the second.
-            throw new ConflictException(AlreadyOpen);
+            // Two openings at the same time: the unique index on open sessions rejected this one.
+            // Any other failure is rethrown unchanged.
+            if (await AnotherSessionIsOpenAsync())
+                throw new ConflictException(AlreadyOpen);
+            throw;
         }
 
         return session.Id;
     }
+
+    private Task<bool> AnotherSessionIsOpenAsync()
+        => context.CashSessions.AnyAsync(s => s.Status == CashSessionStatus.Open);
 }
