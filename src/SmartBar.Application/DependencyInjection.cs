@@ -1,3 +1,4 @@
+﻿using SmartBar.Application.Features.CashRegister.Services;
 using System.Reflection;
 using SmartBar.Application.Common.Behaviours;
 using SmartBar.Application.Common.Mediator;
@@ -24,6 +25,7 @@ public static class ApplicationDependencyInjection
 
         // Services
         services.AddScoped<INightPricing, NightPricing>();
+        services.AddScoped<ICashRegister, CashRegisterService>();
 
         // Scan validators: AbstractValidator<T>
         services.AddValidatorsFromAssembly(assembly);

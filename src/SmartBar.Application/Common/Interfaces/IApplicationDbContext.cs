@@ -1,3 +1,4 @@
+﻿using SmartBar.Domain.Features.CashRegister.Entities;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Domain.Features.CustomerCredits.Entities;
 using SmartBar.Domain.Features.Customers.Entities;
@@ -24,6 +25,8 @@ public interface IApplicationDbContext
     DbSet<StockMovement> StockMovements { get; }
     DbSet<OpenBottle> OpenBottles { get; }
     DbSet<AppSettings> AppSettings { get; }
+    DbSet<CashSession> CashSessions { get; }
+    DbSet<CashMovement> CashMovements { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
