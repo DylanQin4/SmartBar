@@ -185,6 +185,37 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
     }
 
     [Fact]
+    public async Task SetProductUnits_ChangeExistingUnitPrice_AddAndRemoveUnits()
+    {
+        var productId = await CreateCigarettesWithPack(); // Pack = 20 @ 3800
+
+        using (var ctx = Database.CreateContext())
+        {
+            await new SetProductUnitsCommandHandler(ctx).Handle(new SetProductUnitsCommand
+            {
+                ProductId = productId,
+                Units = [new ProductUnitInput(UnitOfMeasure.Pack, 20, 4000, null), new ProductUnitInput(UnitOfMeasure.Crate, 200, null, null)]
+            }, CancellationToken.None);
+        }
+
+        using (var ctx = Database.CreateContext())
+        {
+            await new SetProductUnitsCommandHandler(ctx).Handle(new SetProductUnitsCommand
+            {
+                ProductId = productId,
+                Units = [new ProductUnitInput(UnitOfMeasure.Pack, 10, 2000, null)]
+            }, CancellationToken.None);
+        }
+
+        using var verify = Database.CreateContext();
+        var pack = Assert.Single((await verify.Products.SingleAsync(p => p.Id == productId)).Units);
+        Assert.Equal(UnitOfMeasure.Pack, pack.Unit);
+        Assert.Equal(10, pack.QuantityInBaseUnit);
+        Assert.Equal(2000, pack.SellingPrice);
+        Assert.Null(pack.NightPrice);
+    }
+
+    [Fact]
     public async Task AddOrderLine_AtNight_UsesNightPrice()
     {
         var productId = await CreateCigarettesWithPack();
