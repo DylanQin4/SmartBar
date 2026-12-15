@@ -1,3 +1,4 @@
+﻿using SmartBar.Domain.Features.CashRegister.Entities;
 using SmartBar.Infrastructure.Data.Converters;
 using SmartBar.Infrastructure.Data.Sequences;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<OpenBottle> OpenBottles => Set<OpenBottle>();
     public DbSet<AppSettings> AppSettings => Set<AppSettings>();
+    public DbSet<CashSession> CashSessions => Set<CashSession>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

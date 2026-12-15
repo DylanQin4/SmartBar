@@ -1,6 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Features.CashRegister.Services;
 using SmartBar.Application.Features.Settings.Services;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Infrastructure.Data;
@@ -50,6 +51,9 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
     protected static INightPricing DayPricing(ApplicationDbContext ctx) => NightPricingAt(ctx, DayTimeUtc);
 
     protected static INumberSequence Numbers(ApplicationDbContext ctx) => new DatabaseNumberSequence(ctx);
+
+    protected static ICashRegister CashRegisterFor(ApplicationDbContext ctx)
+        => new CashRegisterService(ctx, new FixedTimeProvider(DayTimeUtc));
 
     protected async Task<Guid> SeedCategory(string name = "Boissons")
     {
