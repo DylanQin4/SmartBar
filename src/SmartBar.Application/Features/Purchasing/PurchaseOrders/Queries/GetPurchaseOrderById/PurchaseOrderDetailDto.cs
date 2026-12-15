@@ -11,7 +11,6 @@ public record PurchaseOrderDetailDto(
     decimal RemainingAmount,
     PurchaseStatus Status,
     DateTime PurchaseDate,
-    Guid CreatedByUserId,
     List<PurchaseLineDto> Lines,
     List<SupplierPaymentDto> Payments,
     DateTimeOffset Created,
