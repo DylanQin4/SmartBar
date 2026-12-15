@@ -1,4 +1,5 @@
-﻿using SmartBar.Application.Features.Catalog.Products.Commands.UpdateProduct;
+﻿using SmartBar.Application.Features.Catalog.Categories.Commands.CreateCategory;
+using SmartBar.Application.Features.Catalog.Products.Commands.UpdateProduct;
 using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.Catalog.Categories.Commands.DeleteCategory;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
@@ -170,6 +171,17 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
                 Id = productId, Name = "Savon", CategoryId = categoryId, Type = ProductType.Grocery,
                 BaseUnit = UnitOfMeasure.Pack, SellingPrice = 500
             }, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateCategory_NameDifferingOnlyBySpaces_FailsValidation()
+    {
+        await SeedCategory("Bières");
+
+        using var ctx = Database.CreateContext();
+        var result = await new CreateCategoryCommandValidator(ctx).ValidateAsync(new CreateCategoryCommand { Name = " Bières " });
+
+        Assert.Contains(result.Errors, e => e.ErrorCode == "Unique");
     }
 
     [Fact]

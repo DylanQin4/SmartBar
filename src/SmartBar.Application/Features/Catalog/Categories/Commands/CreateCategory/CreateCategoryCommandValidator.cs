@@ -24,6 +24,6 @@ public class CreateCategoryCommandValidator : AbstractValidator<CreateCategoryCo
     private async Task<bool> BeUniqueName(string name, CancellationToken cancellationToken)
     {
         return !await _context.Categories
-            .AnyAsync(c => c.Name == name, cancellationToken);
+            .AnyAsync(c => c.Name == name.Trim(), cancellationToken);
     }
 }
