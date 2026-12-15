@@ -1,3 +1,4 @@
+using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Common;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 using SmartBar.Domain.Features.Sales.Enums;
@@ -50,6 +51,7 @@ public class Order : AggregateRoot
     public OrderLine AddLine(
         Guid productId,
         string productName,
+        UnitOfMeasure unit,
         decimal quantity,
         Money unitPrice,
         PriceType priceType,
@@ -57,7 +59,7 @@ public class Order : AggregateRoot
     {
         EnsureOpen();
 
-        var line = OrderLine.Create(productId, productName, quantity, unitPrice, priceType, stockEquivalentQty);
+        var line = OrderLine.Create(productId, productName, unit, quantity, unitPrice, priceType, stockEquivalentQty);
         _lines.Add(line);
         RecalculateTotals();
         return line;

@@ -7,5 +7,6 @@ public class AddOrderLineCommandValidator : AbstractValidator<AddOrderLineComman
         RuleFor(x => x.OrderId).NotEmpty();
         RuleFor(x => x.ProductId).NotEmpty();
         RuleFor(x => x.Quantity).GreaterThan(0);
+        RuleFor(x => x.Unit).IsInEnum().When(x => x.Unit.HasValue);
     }
 }

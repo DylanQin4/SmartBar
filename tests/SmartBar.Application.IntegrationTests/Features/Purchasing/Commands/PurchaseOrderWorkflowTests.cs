@@ -34,9 +34,8 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
             new CreateProductCommand
             {
                 Name = $"Produit-{Guid.NewGuid():N}",
-                Category = ProductCategory.Beverage,
-                IsSellable = true,
-                IsIngredient = false,
+                CategoryId = await SeedCategory($"Cat-{Guid.NewGuid():N}"),
+                Type = ProductType.Beverage,
                 SellingPrice = 3000,
                 BaseUnit = UnitOfMeasure.Piece,
                 LowStockThreshold = 5

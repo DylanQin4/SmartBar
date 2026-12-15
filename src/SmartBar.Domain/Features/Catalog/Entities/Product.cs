@@ -6,158 +6,187 @@ namespace SmartBar.Domain.Features.Catalog.Entities;
 
 public class Product : AggregateRoot
 {
-    private readonly List<UnitConversion> _unitConversions = new();
+    public const int NameMaxLength = 200;
+    public const int CodeMaxLength = 20;
+    public const int BarcodeMaxLength = 50;
 
+    private readonly List<ProductUnit> _units = new();
+
+    public string Code { get; private set; } = null!;
+    public string? Barcode { get; private set; }
     public string Name { get; private set; } = null!;
-    public ProductCategory Category { get; private set; }
-    public bool IsSellable { get; private set; }
-    public bool IsIngredient { get; private set; }
+    public Guid CategoryId { get; private set; }
+    public ProductType Type { get; private set; }
+    public UnitOfMeasure BaseUnit { get; private set; }
     public Money SellingPrice { get; private set; } = null!;
     public Money? NightPrice { get; private set; }
-    public int? VolumeInMl { get; private set; }
-    public UnitOfMeasure BaseUnit { get; private set; }
     public int LowStockThreshold { get; private set; }
     public bool IsActive { get; private set; }
 
-    public IReadOnlyList<UnitConversion> UnitConversions => _unitConversions.AsReadOnly();
+    // Alcohol only (pour sales, BUISNESS_RULES §8)
+    public int? BottleVolumeMl { get; private set; }
+    public Money? PourBottlePrice { get; private set; }
+
+    public IReadOnlyList<ProductUnit> Units => _units.AsReadOnly();
+
+    public bool IsStockable => IsStockableType(Type);
 
     private Product() { }
 
+    public static bool IsStockableType(ProductType type)
+        => type is not (ProductType.Snack or ProductType.Deposit or ProductType.Penalty);
+
     public static Product Create(
+        string code,
         string name,
-        ProductCategory category,
-        bool isSellable,
-        bool isIngredient,
+        Guid categoryId,
+        ProductType type,
+        UnitOfMeasure baseUnit,
         Money sellingPrice,
         Money? nightPrice,
-        int? volumeInMl,
-        UnitOfMeasure baseUnit,
-        int lowStockThreshold)
+        int lowStockThreshold,
+        string? barcode = null,
+        int? bottleVolumeMl = null,
+        Money? pourBottlePrice = null)
     {
-        Guard.AgainstNullOrEmpty(name, nameof(name));
+        Guard.AgainstNullOrEmpty(code, nameof(code));
+        if (code.Length > CodeMaxLength)
+            throw new ArgumentException($"Code cannot exceed {CodeMaxLength} characters.", nameof(code));
 
-        if (name.Length > 200)
-            throw new InvalidOperationException("Product name cannot exceed 200 characters");
-
-        if (!isSellable && !isIngredient)
-            throw new InvalidOperationException("A product must be sellable or an ingredient (or both)");
-
-        if (isSellable)
-            Guard.AgainstNegativeOrZero(sellingPrice.Amount, nameof(sellingPrice));
-
-        if (category == ProductCategory.Alcohol && (!volumeInMl.HasValue || volumeInMl.Value <= 0))
-            throw new InvalidOperationException("Volume is required for alcohol products");
-
-        if (nightPrice is not null)
-            Guard.AgainstNegativeOrZero(nightPrice.Amount, nameof(nightPrice));
-
-        if (lowStockThreshold < 0)
-            throw new InvalidOperationException("Low stock threshold cannot be negative");
-
-        return new Product
+        var product = new Product
         {
             Id = Guid.NewGuid(),
-            Name = name,
-            Category = category,
-            IsSellable = isSellable,
-            IsIngredient = isIngredient,
-            SellingPrice = sellingPrice,
-            NightPrice = nightPrice,
-            VolumeInMl = volumeInMl,
-            BaseUnit = baseUnit,
-            LowStockThreshold = lowStockThreshold,
+            Code = code,
             IsActive = true
         };
+
+        product.Update(name, categoryId, type, baseUnit, sellingPrice, nightPrice,
+            lowStockThreshold, barcode, bottleVolumeMl, pourBottlePrice);
+
+        return product;
     }
 
     public void Update(
         string name,
-        ProductCategory category,
-        bool isSellable,
-        bool isIngredient,
+        Guid categoryId,
+        ProductType type,
+        UnitOfMeasure baseUnit,
         Money sellingPrice,
         Money? nightPrice,
-        int? volumeInMl,
-        UnitOfMeasure baseUnit,
-        int lowStockThreshold)
+        int lowStockThreshold,
+        string? barcode = null,
+        int? bottleVolumeMl = null,
+        Money? pourBottlePrice = null)
     {
         Guard.AgainstNullOrEmpty(name, nameof(name));
+        if (name.Trim().Length > NameMaxLength)
+            throw new ArgumentException($"Name cannot exceed {NameMaxLength} characters.", nameof(name));
 
-        if (name.Length > 200)
-            throw new InvalidOperationException("Product name cannot exceed 200 characters");
+        if (categoryId == Guid.Empty)
+            throw new ArgumentException("Category is required.", nameof(categoryId));
 
-        if (!isSellable && !isIngredient)
-            throw new InvalidOperationException("A product must be sellable or an ingredient (or both)");
-
-        if (isSellable)
-            Guard.AgainstNegativeOrZero(sellingPrice.Amount, nameof(sellingPrice));
-
-        if (category == ProductCategory.Alcohol && (!volumeInMl.HasValue || volumeInMl.Value <= 0))
-            throw new InvalidOperationException("Volume is required for alcohol products");
+        Guard.AgainstInvalidEnum(type, nameof(type));
+        Guard.AgainstInvalidEnum(baseUnit, nameof(baseUnit));
+        Guard.AgainstNull(sellingPrice, nameof(sellingPrice));
+        Guard.AgainstNegativeOrZero(sellingPrice.Amount, nameof(sellingPrice));
 
         if (nightPrice is not null)
             Guard.AgainstNegativeOrZero(nightPrice.Amount, nameof(nightPrice));
 
-        if (lowStockThreshold < 0)
-            throw new InvalidOperationException("Low stock threshold cannot be negative");
+        Guard.AgainstNegative(lowStockThreshold, nameof(lowStockThreshold));
 
-        Name = name;
-        Category = category;
-        IsSellable = isSellable;
-        IsIngredient = isIngredient;
+        barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
+        if (barcode?.Length > BarcodeMaxLength)
+            throw new ArgumentException($"Barcode cannot exceed {BarcodeMaxLength} characters.", nameof(barcode));
+
+        if (type == ProductType.Alcohol)
+        {
+            if (baseUnit != UnitOfMeasure.Bottle)
+                throw new ArgumentException("Alcohol products must use Bottle as base unit.", nameof(baseUnit));
+
+            if (bottleVolumeMl is null or <= 0)
+                throw new ArgumentException("Bottle volume is required for alcohol products.", nameof(bottleVolumeMl));
+
+            if (pourBottlePrice is null)
+                throw new ArgumentException("Pour bottle price is required for alcohol products.", nameof(pourBottlePrice));
+
+            Guard.AgainstNegativeOrZero(pourBottlePrice.Amount, nameof(pourBottlePrice));
+        }
+        else if (bottleVolumeMl is not null || pourBottlePrice is not null)
+        {
+            throw new ArgumentException("Bottle volume and pour bottle price are only allowed for alcohol products.");
+        }
+
+        if (_units.Any(u => u.Unit == baseUnit))
+            throw new InvalidOperationException("The base unit cannot also be declared as an alternative unit.");
+
+        Name = name.Trim();
+        CategoryId = categoryId;
+        Type = type;
+        BaseUnit = baseUnit;
         SellingPrice = sellingPrice;
         NightPrice = nightPrice;
-        VolumeInMl = volumeInMl;
-        BaseUnit = baseUnit;
         LowStockThreshold = lowStockThreshold;
+        Barcode = barcode;
+        BottleVolumeMl = bottleVolumeMl;
+        PourBottlePrice = pourBottlePrice;
     }
 
-    public void Deactivate()
+    public void SetUnits(IEnumerable<ProductUnit> units)
     {
-        IsActive = false;
+        var list = units.ToList();
+
+        if (list.Any(u => u.Unit == BaseUnit))
+            throw new InvalidOperationException("The base unit cannot also be declared as an alternative unit.");
+
+        if (list.GroupBy(u => u.Unit).Any(g => g.Count() > 1))
+            throw new InvalidOperationException("Each unit can only be declared once.");
+
+        _units.Clear();
+        _units.AddRange(list);
     }
 
-    public void Activate()
+    public void Deactivate() => IsActive = false;
+
+    public void Activate() => IsActive = true;
+
+    /// <summary>Converts a quantity expressed in <paramref name="unit"/> into the base (stock) unit.</summary>
+    public decimal ToBaseQuantity(decimal quantity, UnitOfMeasure unit)
+        => quantity * GetQuantityInBaseUnit(unit);
+
+    public decimal GetQuantityInBaseUnit(UnitOfMeasure unit)
     {
-        IsActive = true;
+        if (unit == BaseUnit)
+            return 1;
+
+        var productUnit = _units.SingleOrDefault(u => u.Unit == unit)
+            ?? throw new InvalidOperationException($"Unit {unit} is not defined for product {Name}.");
+
+        return productUnit.QuantityInBaseUnit;
     }
 
-    public Money GetPriceAt(TimeOnly time, TimeOnly nightStartTime)
+    /// <summary>
+    /// Returns the price of one <paramref name="unit"/>. The night price is used when
+    /// <paramref name="isNight"/> is true and a night price exists for that unit.
+    /// </summary>
+    public (Money Price, bool IsNightPrice) GetPrice(UnitOfMeasure unit, bool isNight)
     {
-        if (!IsSellable)
-            throw new InvalidOperationException("This product is not sellable");
+        if (unit == BaseUnit)
+        {
+            // Return copies: an owned Money instance must never be shared between two entities (EF Core).
+            return isNight && NightPrice is not null
+                ? (new Money(NightPrice.Amount, NightPrice.Currency), true)
+                : (new Money(SellingPrice.Amount, SellingPrice.Currency), false);
+        }
 
-        if (NightPrice is not null && time >= nightStartTime)
-            return NightPrice;
+        var productUnit = _units.SingleOrDefault(u => u.Unit == unit)
+            ?? throw new InvalidOperationException($"Unit {unit} is not defined for product {Name}.");
 
-        return SellingPrice;
-    }
+        if (!productUnit.IsSellable)
+            throw new InvalidOperationException($"Product {Name} is not sold by {unit}.");
 
-    public void SetUnitConversions(List<UnitConversion> conversions)
-    {
-        var duplicates = conversions
-            .GroupBy(c => new { c.FromUnit, c.ToUnit })
-            .Any(g => g.Count() > 1);
-
-        if (duplicates)
-            throw new InvalidOperationException("Duplicate unit conversion detected (same FromUnit + ToUnit)");
-
-        _unitConversions.Clear();
-        _unitConversions.AddRange(conversions);
-    }
-
-    public decimal ConvertToBaseUnit(decimal quantity, UnitOfMeasure fromUnit)
-    {
-        if (fromUnit == BaseUnit)
-            return quantity;
-
-        var conversion = _unitConversions
-            .FirstOrDefault(c => c.FromUnit == fromUnit && c.ToUnit == BaseUnit);
-
-        if (conversion is null)
-            throw new InvalidOperationException(
-                $"No conversion found from {fromUnit} to {BaseUnit} for product {Name}");
-
-        return quantity * conversion.Factor;
+        return isNight && productUnit.NightPrice is not null
+            ? (new Money(productUnit.NightPrice.Value, SellingPrice.Currency), true)
+            : (new Money(productUnit.SellingPrice!.Value, SellingPrice.Currency), false);
     }
 }

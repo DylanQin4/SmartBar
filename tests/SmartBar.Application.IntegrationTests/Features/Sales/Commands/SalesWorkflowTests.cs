@@ -24,9 +24,8 @@ public class SalesWorkflowTests : IntegrationTestBase
             new CreateProductCommand
             {
                 Name = $"Produit-{Guid.NewGuid():N}",
-                Category = ProductCategory.Beverage,
-                IsSellable = true,
-                IsIngredient = false,
+                CategoryId = await SeedCategory($"Cat-{Guid.NewGuid():N}"),
+                Type = ProductType.Beverage,
                 SellingPrice = 3000,
                 NightPrice = 3500,
                 BaseUnit = UnitOfMeasure.Piece,
@@ -51,7 +50,7 @@ public class SalesWorkflowTests : IntegrationTestBase
         Guid lineId;
         using (var ctx = Database.CreateContext())
         {
-            lineId = await new AddOrderLineCommandHandler(ctx).Handle(
+            lineId = await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 2 },
                 CancellationToken.None);
         }
@@ -117,7 +116,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -152,7 +151,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -202,7 +201,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -229,7 +228,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }

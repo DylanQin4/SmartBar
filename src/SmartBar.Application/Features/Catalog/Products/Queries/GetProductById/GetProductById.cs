@@ -12,9 +12,7 @@ public class GetProductByIdQueryHandler(IApplicationDbContext context)
     {
         var entity = await context.Products
             .AsNoTracking()
-            .Include(p => p.UnitConversions)
-            .Where(p => p.Id == request.Id)
-            .SingleOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
 
         Guard.Against.NotFound(request.Id, entity);
 
