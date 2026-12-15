@@ -15,7 +15,8 @@ namespace SmartBar.Application.IntegrationTests.Features.Purchasing.Commands;
 /// Tests the full purchase workflow: create supplier → create order → add lines → pay → verify state.
 /// Each handler call uses a fresh DbContext to mirror real scoped DI behavior.
 /// </summary>
-public class PurchaseOrderWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     private async Task<Guid> SeedSupplier()
     {

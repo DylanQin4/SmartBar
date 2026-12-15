@@ -14,7 +14,8 @@ using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.Application.IntegrationTests.Features.Sales.Commands;
 
-public class SalesWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     private async Task<Guid> SeedProduct()
     {
@@ -239,4 +240,5 @@ public class SalesWorkflowTests : IntegrationTestBase
                 new CloseOrderCommand { OrderId = orderId, CustomerId = Guid.NewGuid() },
                 CancellationToken.None));
     }
+
 }

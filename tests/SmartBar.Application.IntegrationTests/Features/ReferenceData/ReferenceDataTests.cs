@@ -6,7 +6,8 @@ using SmartBar.Domain.Features.Settings.Entities;
 namespace SmartBar.Application.IntegrationTests.Features.ReferenceData;
 
 /// <summary>Reference data is seeded by the model (HasData), not by the development-only initialiser.</summary>
-public class ReferenceDataTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class ReferenceDataTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
     public async Task WalkInSupplier_IsSeeded()

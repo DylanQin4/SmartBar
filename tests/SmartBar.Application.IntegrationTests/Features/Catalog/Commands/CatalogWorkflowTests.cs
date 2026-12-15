@@ -16,7 +16,8 @@ using SmartBar.Domain.Features.Settings.Entities;
 
 namespace SmartBar.Application.IntegrationTests.Features.Catalog.Commands;
 
-public class CatalogWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     private async Task<Guid> CreateProduct(Guid categoryId, string name, ProductType type = ProductType.Cigarette)
     {
@@ -75,6 +76,7 @@ public class CatalogWorkflowTests : IntegrationTestBase
         var codes = await verify.Products.OrderBy(p => p.Code).Select(p => p.Code).ToListAsync();
         Assert.Equal(["PRD-0001", "PRD-0002"], codes);
     }
+
 
     [Fact]
     public async Task PurchasePack_AddsPiecesToStock_WithUnitCostPerPiece()
