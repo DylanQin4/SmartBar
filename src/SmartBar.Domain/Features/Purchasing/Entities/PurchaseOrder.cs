@@ -1,6 +1,7 @@
-using SmartBar.Domain.Common;
+﻿using SmartBar.Domain.Common;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Purchasing.Enums;
 
 namespace SmartBar.Domain.Features.Purchasing.Entities;

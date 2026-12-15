@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddPurchaseLine;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddSupplierPayment;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.CancelPurchaseOrder;
@@ -7,6 +7,7 @@ using SmartBar.Application.Features.Purchasing.Suppliers.Commands.CreateSupplier
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.IntegrationTests.Infrastructure;
 using SmartBar.Domain.Features.Catalog.Enums;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Purchasing.Enums;
 
 namespace SmartBar.Application.IntegrationTests.Features.Purchasing.Commands;
