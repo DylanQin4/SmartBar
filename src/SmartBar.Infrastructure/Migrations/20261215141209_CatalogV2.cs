@@ -11,9 +11,6 @@ namespace SmartBar.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "ProductUnitConversions");
-
             migrationBuilder.DropColumn(
                 name: "IsIngredient",
                 table: "Products");
@@ -114,6 +111,63 @@ namespace SmartBar.Infrastructure.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
+
+            // ── Existing rows (databases created before Catalog v2) ──────────────
+            // Runs before the unique indexes and the category FK are created.
+
+            // Old ProductCategory -> ProductType: Beverage 0, Alcohol 1, Cigarette 2, Snack 3 unchanged;
+            // Dish 4 -> Snack 3, Damage 5 -> Penalty 6, Deposit 6 -> Deposit 5,
+            // Grocery 7 -> Grocery 4, RawMaterial 8 -> Grocery 4.
+            migrationBuilder.Sql("""
+                UPDATE "Products" SET "Type" = CASE "Type"
+                    WHEN 4 THEN 3 WHEN 5 THEN 6 WHEN 6 THEN 5 WHEN 7 THEN 4 WHEN 8 THEN 4
+                    ELSE "Type" END;
+                """);
+
+            // Every product needs a category: existing ones go to "Uncategorized".
+            migrationBuilder.Sql("""
+                INSERT INTO "Categories" ("Id", "Name", "Created", "LastModified")
+                SELECT gen_random_uuid(), 'Uncategorized', now(), now()
+                WHERE EXISTS (SELECT 1 FROM "Products")
+                  AND NOT EXISTS (SELECT 1 FROM "Categories" WHERE "Name" = 'Uncategorized');
+
+                UPDATE "Products" SET "CategoryId" =
+                    (SELECT "Id" FROM "Categories" WHERE "Name" = 'Uncategorized' ORDER BY "Created" LIMIT 1)
+                WHERE "CategoryId" = '00000000-0000-0000-0000-000000000000';
+                """);
+
+            // Unique codes PRD-0001... in creation order.
+            migrationBuilder.Sql("""
+                UPDATE "Products" p SET "Code" = 'PRD-' || lpad(n.rn::text, 4, '0')
+                FROM (SELECT "Id", row_number() OVER (ORDER BY "Created", "Id") AS rn FROM "Products") n
+                WHERE p."Id" = n."Id";
+                """);
+
+            // Names become unique: suffix duplicates (all but the oldest) with " (2)", " (3)"...
+            migrationBuilder.Sql("""
+                UPDATE "Products" p SET "Name" = left(p."Name", 190) || ' (' || d.rn || ')'
+                FROM (SELECT "Id", row_number() OVER (PARTITION BY "Name" ORDER BY "Created", "Id") AS rn FROM "Products") d
+                WHERE p."Id" = d."Id" AND d.rn > 1;
+                """);
+
+            // Existing order lines were sold in the product's base unit.
+            migrationBuilder.Sql("""
+                UPDATE "OrderLines" l SET "Unit" = p."BaseUnit"
+                FROM "Products" p WHERE p."Id" = l."ProductId";
+                """);
+
+            // Old conversions "1 <unit> = n <base unit>" become units, not sold until a price is set.
+            migrationBuilder.Sql("""
+                INSERT INTO "ProductUnits" ("ProductId", "Unit", "QuantityInBaseUnit")
+                SELECT DISTINCT ON (c."ProductId", c."FromUnit") c."ProductId", c."FromUnit", c."Factor"
+                FROM "ProductUnitConversions" c
+                JOIN "Products" p ON p."Id" = c."ProductId"
+                WHERE c."ToUnit" = p."BaseUnit" AND c."FromUnit" <> p."BaseUnit" AND c."Factor" > 1
+                ORDER BY c."ProductId", c."FromUnit";
+                """);
+
+            migrationBuilder.DropTable(
+                name: "ProductUnitConversions");
 
             migrationBuilder.InsertData(
                 table: "AppSettings",

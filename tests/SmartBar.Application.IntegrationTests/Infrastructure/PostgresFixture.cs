@@ -41,6 +41,14 @@ public sealed class PostgresFixture : IAsyncLifetime
         return name;
     }
 
+    /// <summary>An empty database (no migration applied), for migration tests.</summary>
+    public async Task<string> CreateEmptyDatabaseAsync()
+    {
+        var name = $"test_{Guid.NewGuid():N}";
+        await ExecuteOnServerAsync($"""CREATE DATABASE "{name}" """);
+        return name;
+    }
+
     public Task DropDatabaseAsync(string name)
         => ExecuteOnServerAsync($"""DROP DATABASE IF EXISTS "{name}" WITH (FORCE)""");
 
