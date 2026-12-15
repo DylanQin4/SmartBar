@@ -1,3 +1,4 @@
+﻿using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
@@ -107,7 +108,7 @@ public class ProductTests
     [Fact]
     public void ToBaseQuantity_UnknownUnit_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => Cigarette().ToBaseQuantity(1, UnitOfMeasure.Crate));
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().ToBaseQuantity(1, UnitOfMeasure.Crate));
     }
 
     [Fact]
@@ -153,14 +154,14 @@ public class ProductTests
         var product = Cigarette();
         product.SetUnits([ProductUnit.Create(UnitOfMeasure.Crate, 200)]);
 
-        Assert.Throws<InvalidOperationException>(() => product.GetPrice(UnitOfMeasure.Crate, false));
+        Assert.Throws<BuisnessRuleException>(() => product.GetPrice(UnitOfMeasure.Crate, false));
         Assert.Equal(400, product.ToBaseQuantity(2, UnitOfMeasure.Crate));
     }
 
     [Fact]
     public void SetUnits_DuplicateUnit_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => Cigarette().SetUnits([
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().SetUnits([
             ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800),
             ProductUnit.Create(UnitOfMeasure.Pack, 10, 2000)]));
     }
@@ -168,7 +169,7 @@ public class ProductTests
     [Fact]
     public void SetUnits_BaseUnit_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() => Cigarette().SetUnits([
+        Assert.Throws<BuisnessRuleException>(() => Cigarette().SetUnits([
             ProductUnit.Create(UnitOfMeasure.Piece, 2, 400)]));
     }
 
@@ -178,7 +179,7 @@ public class ProductTests
         var product = Cigarette();
         product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800)]);
 
-        Assert.Throws<InvalidOperationException>(() => product.Update("Boston", CategoryId,
+        Assert.Throws<BuisnessRuleException>(() => product.Update("Boston", CategoryId,
             ProductType.Cigarette, UnitOfMeasure.Pack, new Money(3800), null, 0));
     }
 

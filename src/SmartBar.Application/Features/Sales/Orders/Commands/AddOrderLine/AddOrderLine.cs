@@ -1,5 +1,6 @@
-using SmartBar.Application.Common.Interfaces;
+﻿using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.Settings.Services;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
@@ -32,7 +33,7 @@ public class AddOrderLineCommandHandler(IApplicationDbContext context, INightPri
         Guard.Against.NotFound(request.ProductId, product);
 
         if (!product.IsActive)
-            throw new InvalidOperationException($"Product {product.Name} is inactive");
+            throw new BuisnessRuleException($"Product {product.Name} is inactive.");
 
         var unit = request.Unit ?? product.BaseUnit;
         var isNight = await nightPricing.IsNightAsync(cancellationToken);

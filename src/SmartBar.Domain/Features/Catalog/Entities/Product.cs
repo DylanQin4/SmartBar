@@ -1,4 +1,5 @@
-using SmartBar.Domain.Common;
+﻿using SmartBar.Domain.Common;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 
@@ -121,7 +122,7 @@ public class Product : AggregateRoot
         }
 
         if (_units.Any(u => u.Unit == baseUnit))
-            throw new InvalidOperationException("The base unit cannot also be declared as an alternative unit.");
+            throw new BuisnessRuleException("The base unit cannot also be declared as an alternative unit.");
 
         Name = name.Trim();
         CategoryId = categoryId;
@@ -140,10 +141,10 @@ public class Product : AggregateRoot
         var list = units.ToList();
 
         if (list.Any(u => u.Unit == BaseUnit))
-            throw new InvalidOperationException("The base unit cannot also be declared as an alternative unit.");
+            throw new BuisnessRuleException("The base unit cannot also be declared as an alternative unit.");
 
         if (list.GroupBy(u => u.Unit).Any(g => g.Count() > 1))
-            throw new InvalidOperationException("Each unit can only be declared once.");
+            throw new BuisnessRuleException("Each unit can only be declared once.");
 
         _units.Clear();
         _units.AddRange(list);
@@ -163,7 +164,7 @@ public class Product : AggregateRoot
             return 1;
 
         var productUnit = _units.SingleOrDefault(u => u.Unit == unit)
-            ?? throw new InvalidOperationException($"Unit {unit} is not defined for product {Name}.");
+            ?? throw new BuisnessRuleException($"Unit {unit} is not defined for product {Name}.");
 
         return productUnit.QuantityInBaseUnit;
     }
@@ -183,10 +184,10 @@ public class Product : AggregateRoot
         }
 
         var productUnit = _units.SingleOrDefault(u => u.Unit == unit)
-            ?? throw new InvalidOperationException($"Unit {unit} is not defined for product {Name}.");
+            ?? throw new BuisnessRuleException($"Unit {unit} is not defined for product {Name}.");
 
         if (!productUnit.IsSellable)
-            throw new InvalidOperationException($"Product {Name} is not sold by {unit}.");
+            throw new BuisnessRuleException($"Product {Name} is not sold by {unit}.");
 
         return isNight && productUnit.NightPrice is not null
             ? (new Money(productUnit.NightPrice.Value, SellingPrice.Currency), true)

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.Catalog.Categories.Commands.DeleteCategory;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.Features.Catalog.Products.Commands.SetProductUnits;
@@ -136,6 +136,18 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
         Assert.Contains(order.Lines, l => l.Unit == UnitOfMeasure.Pack && l.StockEquivalentQty == 20);
         Assert.Contains(order.Lines, l => l.Unit == UnitOfMeasure.Piece && l.StockEquivalentQty == 3);
         Assert.All(order.Lines, l => Assert.Equal(PriceType.Normal, l.PriceType));
+    }
+
+    [Fact]
+    public async Task AddOrderLine_InUnitNotSold_IsBusinessRuleViolation()
+    {
+        var productId = await CreateCigarettesWithPack();
+        var orderId = await CreateOrder();
+
+        using var ctx = Database.CreateContext();
+        await Assert.ThrowsAsync<BuisnessRuleException>(() => new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
+            new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1, Unit = UnitOfMeasure.Crate },
+            CancellationToken.None));
     }
 
     [Fact]
