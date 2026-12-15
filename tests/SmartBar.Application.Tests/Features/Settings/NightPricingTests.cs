@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
@@ -37,7 +38,7 @@ public class NightPricingTests
     public async Task IsNightAsync_ConvertsUtcToShopTime(int utcHour, int utcMinute, bool expected)
     {
         var now = new DateTimeOffset(2026, 12, 15, utcHour, utcMinute, 0, TimeSpan.Zero);
-        var pricing = new NightPricing(ContextWithoutSettingsRow(), new FixedTimeProvider(now));
+        var pricing = new NightPricing(ContextWithoutSettingsRow(), new FixedTimeProvider(now), NullLogger<NightPricing>.Instance);
 
         Assert.Equal(expected, await pricing.IsNightAsync(CancellationToken.None));
     }
