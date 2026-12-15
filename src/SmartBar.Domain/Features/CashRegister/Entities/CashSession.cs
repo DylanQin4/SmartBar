@@ -1,4 +1,4 @@
-using SmartBar.Domain.Common;
+﻿using SmartBar.Domain.Common;
 using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Enums;
 
@@ -28,6 +28,16 @@ public class CashSession : AggregateRoot
     public decimal? Variance { get; private set; }
 
     public IReadOnlyList<CashMovement> Movements => _movements.AsReadOnly();
+
+    /// <summary>
+    /// Set by every movement so that recording a movement also updates the session row:
+    /// combined with <see cref="Version"/>, a movement and a close (or two cash-outs) that
+    /// overlap cannot both succeed on a stale view of the session.
+    /// </summary>
+    public DateTime? LastMovementAt { get; private set; }
+
+    /// <summary>Optimistic concurrency token (PostgreSQL xmin).</summary>
+    public uint Version { get; private set; }
 
     private CashSession() { } // EF Core
 
@@ -73,6 +83,7 @@ public class CashSession : AggregateRoot
 
         var movement = new CashMovement(Id, date, direction, method, amount, reason, referenceId, notes);
         _movements.Add(movement);
+        LastMovementAt = date;
         return movement;
     }
 

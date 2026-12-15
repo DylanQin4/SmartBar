@@ -1,4 +1,4 @@
-using SmartBar.Domain.Exceptions;
+﻿using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Entities;
 using SmartBar.Domain.Features.CashRegister.Enums;
 
@@ -111,5 +111,16 @@ public class CashSessionTests
 
         Assert.Equal(reference, movement.ReferenceId);
         Assert.Equal("Armoire", movement.Notes);
+    }
+
+    [Fact]
+    public void Record_UpdatesLastMovementAt()
+    {
+        var session = OpenWith();
+        var at = Now.AddMinutes(5);
+
+        session.Record(CashDirection.In, PaymentMethod.Cash, 1_000, CashMovementReason.OrderPayment, at);
+
+        Assert.Equal(at, session.LastMovementAt);
     }
 }

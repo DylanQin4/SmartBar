@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartBar.Domain.Features.CashRegister.Entities;
 using SmartBar.Domain.Features.CashRegister.Enums;
@@ -14,6 +14,9 @@ public class CashSessionConfiguration : IEntityTypeConfiguration<CashSession>
         builder.Property(s => s.CountedCash).HasPrecision(18, 2);
         builder.Property(s => s.Variance).HasPrecision(18, 2);
         builder.Property(s => s.OpenedBy).HasMaxLength(450);
+
+        // Maps to the xmin system column: a stale session (closed or changed meanwhile) cannot be saved.
+        builder.Property(s => s.Version).IsRowVersion();
         builder.Property(s => s.ClosedBy).HasMaxLength(450);
 
         // At most one open session, enforced by the database even for concurrent requests.

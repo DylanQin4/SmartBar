@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.Features.CashRegister.Commands.AddCashTransfer;
 using SmartBar.Application.Features.CashRegister.Commands.CloseCashSession;
 using SmartBar.Application.Features.CashRegister.Commands.OpenCashSession;
@@ -156,5 +156,46 @@ public class CashRegisterWorkflowTests(PostgresFixture fixture) : IntegrationTes
         await Open(10_000);
 
         await Assert.ThrowsAsync<BuisnessRuleException>(() => Transfer(CashDirection.Out, 15_000, "Banque"));
+    }
+
+    [Fact]
+    public async Task MovementAndClose_Overlapping_SecondOneFails()
+    {
+        var id = await Open(10_000);
+
+        // Both requests read the open session before either saves.
+        using var paying = Database.CreateContext();
+        using var closing = Database.CreateContext();
+        await Register(paying).RecordAsync(CashDirection.In, PaymentMethod.Cash, 5_000,
+            CashMovementReason.OrderPayment, Guid.NewGuid(), null, CancellationToken.None);
+        var session = await closing.CashSessions.Include(s => s.Movements).SingleAsync(s => s.Id == id);
+        session.Close(10_000, null, DateTime.UtcNow);
+
+        await paying.SaveChangesAsync();
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => closing.SaveChangesAsync());
+
+        using var verify = Database.CreateContext();
+        var saved = await verify.CashSessions.Include(s => s.Movements).SingleAsync();
+        Assert.Equal(CashSessionStatus.Open, saved.Status);
+        Assert.Equal(15_000, saved.ExpectedCashNow());
+    }
+
+    [Fact]
+    public async Task TwoCashOuts_Overlapping_CannotOverdrawTheTill()
+    {
+        await Open(10_000);
+
+        using var first = Database.CreateContext();
+        using var second = Database.CreateContext();
+        await Register(first).RecordAsync(CashDirection.Out, PaymentMethod.Cash, 8_000,
+            CashMovementReason.CashTransfer, null, "Banque", CancellationToken.None);
+        await Register(second).RecordAsync(CashDirection.Out, PaymentMethod.Cash, 8_000,
+            CashMovementReason.CashTransfer, null, "Banque", CancellationToken.None);
+
+        await first.SaveChangesAsync();
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+
+        using var verify = Database.CreateContext();
+        Assert.Equal(2_000, (await verify.CashSessions.Include(s => s.Movements).SingleAsync()).ExpectedCashNow());
     }
 }
