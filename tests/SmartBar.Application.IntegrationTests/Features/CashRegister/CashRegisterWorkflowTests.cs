@@ -121,7 +121,7 @@ public class CashRegisterWorkflowTests(PostgresFixture fixture) : IntegrationTes
 
         using (var ctx = Database.CreateContext())
         {
-            await new CloseOrderCommandHandler(ctx).Handle(new CloseOrderCommand { OrderId = orderId }, CancellationToken.None);
+            await new CloseOrderCommandHandler(ctx, StockFor(ctx), new FixedTimeProvider(DayTimeUtc)).Handle(new CloseOrderCommand { OrderId = orderId }, CancellationToken.None);
         }
 
         using (var ctx = Database.CreateContext())

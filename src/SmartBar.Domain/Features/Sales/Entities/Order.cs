@@ -16,6 +16,9 @@ public class Order : AggregateRoot
     public string Label { get; private set; } = string.Empty;
     public Guid? CustomerId { get; private set; }
     public OrderStatus Status { get; private set; }
+
+    /// <summary>Set at closing: Paid, or Credit when money is still owed.</summary>
+    public OrderOutcome? Outcome { get; private set; }
     public Money TotalGross { get; private set; } = null!;
     public Money TotalDiscount { get; private set; } = null!;
     public Money TotalNet { get; private set; } = null!;
@@ -112,12 +115,23 @@ public class Order : AggregateRoot
         return payment;
     }
 
-    public void Close()
+    /// <summary>
+    /// Closes the order: Paid when nothing is owed, otherwise Credit, which requires a customer (§1, §4).
+    /// An empty order can be closed (customer left without ordering): it is Paid with a zero total.
+    /// </summary>
+    public OrderOutcome Close(DateTime closedAt)
     {
         EnsureOpen();
 
+        var outcome = RemainingAmount.Amount > 0 ? OrderOutcome.Credit : OrderOutcome.Paid;
+        if (outcome == OrderOutcome.Credit && CustomerId is null)
+            throw new BuisnessRuleException(
+                "A customer is required to close an order that is not fully paid.");
+
         Status = OrderStatus.Closed;
-        ClosedAt = DateTime.UtcNow;
+        Outcome = outcome;
+        ClosedAt = closedAt;
+        return outcome;
     }
 
     public void AssignCustomer(Guid customerId)

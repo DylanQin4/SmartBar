@@ -30,6 +30,7 @@ public record OrderDetailDto(
     Guid? CustomerId,
     string? CustomerName,
     OrderStatus Status,
+    OrderOutcome? Outcome,
     decimal TotalAmount,
     decimal PaidAmount,
     decimal RemainingAmount,

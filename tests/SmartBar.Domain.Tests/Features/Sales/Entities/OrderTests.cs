@@ -61,24 +61,56 @@ public class OrderTests
         Assert.Equal(0m, order.TotalNet.Amount);
     }
 
+    private static readonly DateTime ClosedAt = new(2026, 12, 15, 18, 0, 0, DateTimeKind.Utc);
+
     [Fact]
-    public void Close_FromOpen_Succeeds()
+    public void Close_EmptyOrder_IsPaid()
     {
         var order = Order.Create("CMD-00001", "Table 1");
 
-        order.Close();
+        var outcome = order.Close(ClosedAt);
 
+        Assert.Equal(OrderOutcome.Paid, outcome);
         Assert.Equal(OrderStatus.Closed, order.Status);
-        Assert.NotNull(order.ClosedAt);
+        Assert.Equal(ClosedAt, order.ClosedAt);
+    }
+
+    [Fact]
+    public void Close_FullyPaid_IsPaid()
+    {
+        var order = OrderOf(6000);
+        order.AddPayment(6000, PaymentMethod.Cash, PaidAt, SessionId);
+
+        Assert.Equal(OrderOutcome.Paid, order.Close(ClosedAt));
+        Assert.Equal(OrderOutcome.Paid, order.Outcome);
+    }
+
+    [Fact]
+    public void Close_WithRemaining_AndCustomer_IsCredit()
+    {
+        var order = OrderOf(6000);
+        order.AddPayment(1000, PaymentMethod.Cash, PaidAt, SessionId);
+        order.AssignCustomer(Guid.NewGuid());
+
+        Assert.Equal(OrderOutcome.Credit, order.Close(ClosedAt));
+    }
+
+    [Fact]
+    public void Close_WithRemaining_WithoutCustomer_Throws()
+    {
+        var order = OrderOf(6000);
+
+        Assert.Throws<BuisnessRuleException>(() => order.Close(ClosedAt));
+        Assert.Equal(OrderStatus.Open, order.Status);
     }
 
     [Fact]
     public void Close_WhenAlreadyClosed_Throws()
     {
         var order = Order.Create("CMD-00001", "Table 1");
-        order.Close();
+        order.Close(ClosedAt);
 
-        Assert.Throws<BuisnessRuleException>(() => order.Close());
+        Assert.Throws<BuisnessRuleException>(() => order.Close(ClosedAt));
     }
 
     [Fact]
@@ -139,7 +171,8 @@ public class OrderTests
     public void AddPayment_OnClosedOrder_Throws()
     {
         var order = OrderOf(6000);
-        order.Close();
+        order.AssignCustomer(Guid.NewGuid());
+        order.Close(ClosedAt);
 
         Assert.Throws<BuisnessRuleException>(() => order.AddPayment(1000, PaymentMethod.Cash, PaidAt, SessionId));
     }

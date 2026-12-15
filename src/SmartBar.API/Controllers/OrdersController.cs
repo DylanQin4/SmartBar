@@ -74,7 +74,8 @@ public class OrdersController(ISender sender) : ControllerBase
             new CloseOrderCommand
             {
                 OrderId = id,
-                CustomerId = request?.CustomerId
+                CustomerId = request?.CustomerId,
+                NewCustomer = request?.NewCustomer
             },
             cancellationToken);
         return Ok(result);
@@ -83,4 +84,4 @@ public class OrdersController(ISender sender) : ControllerBase
 
 public record AddOrderPaymentRequest(decimal Amount, PaymentMethod Method);
 
-public record CloseOrderRequest(Guid? CustomerId);
+public record CloseOrderRequest(Guid? CustomerId, NewCustomerInput? NewCustomer);
