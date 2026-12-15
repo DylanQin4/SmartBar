@@ -15,7 +15,6 @@ public class StockMovement : AggregateRoot
     public Guid? ReferenceId { get; private set; }
     public Money? UnitValue { get; private set; }
     public string? Notes { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
 
     private StockMovement() { }
 
@@ -27,8 +26,7 @@ public class StockMovement : AggregateRoot
         string? referenceType,
         Guid? referenceId,
         Money? unitValue,
-        string? notes,
-        Guid createdByUserId)
+        string? notes)
     {
         Guard.AgainstNegativeOrZero(quantity, nameof(quantity));
 
@@ -43,8 +41,7 @@ public class StockMovement : AggregateRoot
             ReferenceType = referenceType,
             ReferenceId = referenceId,
             UnitValue = unitValue,
-            Notes = notes,
-            CreatedByUserId = createdByUserId
+            Notes = notes
         };
     }
 }

@@ -8,7 +8,7 @@ namespace SmartBar.Domain.Tests.Features.Purchasing.Entities;
 public class PurchaseOrderTests
 {
     private static PurchaseOrder CreateOrder() =>
-        PurchaseOrder.Create(Guid.NewGuid(), DateTime.UtcNow, Guid.NewGuid());
+        PurchaseOrder.Create(Guid.NewGuid(), DateTime.UtcNow);
 
     // --- Create ---
 
