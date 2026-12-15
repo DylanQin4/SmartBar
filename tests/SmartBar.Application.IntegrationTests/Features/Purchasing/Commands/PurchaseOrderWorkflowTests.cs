@@ -73,7 +73,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // 2. Add line (10 units × 1000 MGA = 10,000 total)
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddPurchaseLineCommandHandler(ctx);
+            var handler = new AddPurchaseLineCommandHandler(ctx, StockFor(ctx));
             await handler.Handle(
                 new AddPurchaseLineCommand
                 {
@@ -162,7 +162,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // Add 2 lines via separate handler calls
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddPurchaseLineCommandHandler(ctx);
+            var handler = new AddPurchaseLineCommandHandler(ctx, StockFor(ctx));
             await handler.Handle(
                 new AddPurchaseLineCommand
                 {
@@ -174,7 +174,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
 
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddPurchaseLineCommandHandler(ctx);
+            var handler = new AddPurchaseLineCommandHandler(ctx, StockFor(ctx));
             await handler.Handle(
                 new AddPurchaseLineCommand
                 {
@@ -238,7 +238,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         using var ctx = Database.CreateContext();
         var orderId = await new CreatePurchaseOrderCommandHandler(ctx).Handle(
             new CreatePurchaseOrderCommand { SupplierId = supplierId, PurchaseDate = DateTime.UtcNow }, CancellationToken.None);
-        await new AddPurchaseLineCommandHandler(ctx).Handle(new AddPurchaseLineCommand
+        await new AddPurchaseLineCommandHandler(ctx, StockFor(ctx)).Handle(new AddPurchaseLineCommand
             { PurchaseOrderId = orderId, ProductId = productId, Quantity = 10, Unit = UnitOfMeasure.Piece, UnitPrice = 1000 },
             CancellationToken.None);
         return orderId;

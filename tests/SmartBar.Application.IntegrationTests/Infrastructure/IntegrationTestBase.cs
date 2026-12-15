@@ -3,6 +3,7 @@ using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.CashRegister.Services;
 using SmartBar.Application.Features.Settings.Services;
+using SmartBar.Application.Features.Stock.Services;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Infrastructure.Data;
 using SmartBar.Infrastructure.Data.Sequences;
@@ -54,6 +55,8 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
 
     protected static ICashRegister CashRegisterFor(ApplicationDbContext ctx)
         => new CashRegisterService(ctx, new FixedTimeProvider(DayTimeUtc));
+
+    protected static IStockService StockFor(ApplicationDbContext ctx) => new StockService(ctx);
 
     protected async Task<Guid> SeedCategory(string name = "Boissons")
     {
