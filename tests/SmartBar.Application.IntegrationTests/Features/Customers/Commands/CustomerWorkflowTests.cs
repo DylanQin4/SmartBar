@@ -6,7 +6,8 @@ using SmartBar.Application.IntegrationTests.Infrastructure;
 
 namespace SmartBar.Application.IntegrationTests.Features.Customers.Commands;
 
-public class CustomerWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class CustomerWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]
     public async Task CreateAndUpdateCustomer_Succeeds()

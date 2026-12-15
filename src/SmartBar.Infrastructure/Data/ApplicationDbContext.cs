@@ -1,4 +1,5 @@
 using SmartBar.Infrastructure.Data.Converters;
+using SmartBar.Infrastructure.Data.Sequences;
 using Microsoft.EntityFrameworkCore;
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using SmartBar.Domain.Features.CustomerCredits.Entities;
 using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Purchasing.Entities;
 using SmartBar.Domain.Features.Sales.Entities;
+using SmartBar.Domain.Features.Settings.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
 
 namespace SmartBar.Infrastructure.Data;
@@ -30,6 +32,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<StockItem> StockItems => Set<StockItem>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<OpenBottle> OpenBottles => Set<OpenBottle>();
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -43,6 +46,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     {
         base.OnModelCreating(builder);
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        SequenceNames.Configure(builder);
 
         // EF: never generate Ids.
         foreach (var entityType in builder.Model.GetEntityTypes())

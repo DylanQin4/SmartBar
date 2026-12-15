@@ -1,3 +1,4 @@
+using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Sales.Enums;
@@ -39,7 +40,7 @@ public class OrderTests
     {
         var order = Order.Create("CMD-00001", "Table 1");
 
-        order.AddLine(ProductId, "THB", 2, new Money(3000), PriceType.Normal, 2);
+        order.AddLine(ProductId, "THB", UnitOfMeasure.Piece, 2, new Money(3000), PriceType.Normal, 2);
 
         Assert.Single(order.Lines);
         Assert.Equal(6000m, order.TotalGross.Amount);
@@ -50,7 +51,7 @@ public class OrderTests
     public void RemoveLine_RecalculatesTotals()
     {
         var order = Order.Create("CMD-00001", "Table 1");
-        var line = order.AddLine(ProductId, "THB", 2, new Money(3000), PriceType.Normal, 2);
+        var line = order.AddLine(ProductId, "THB", UnitOfMeasure.Piece, 2, new Money(3000), PriceType.Normal, 2);
 
         order.RemoveLine(line.Id);
 

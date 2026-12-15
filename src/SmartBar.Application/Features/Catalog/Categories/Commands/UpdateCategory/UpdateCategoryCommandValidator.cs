@@ -25,6 +25,6 @@ public class UpdateCategoryCommandValidator : AbstractValidator<UpdateCategoryCo
     {
         return !await _context.Categories
             .Where(c => c.Id != model.Id)
-            .AnyAsync(c => c.Name == name, cancellationToken);
+            .AnyAsync(c => c.Name == name.Trim(), cancellationToken);
     }
 }

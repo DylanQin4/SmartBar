@@ -37,6 +37,7 @@ public static class OrderMapper
                 l.Id,
                 l.ProductId,
                 l.ProductName,
+                l.Unit,
                 l.Quantity,
                 l.UnitPrice.Amount,
                 l.PriceType,

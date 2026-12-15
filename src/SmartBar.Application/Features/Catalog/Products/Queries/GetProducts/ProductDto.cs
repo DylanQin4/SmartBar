@@ -4,11 +4,13 @@ namespace SmartBar.Application.Features.Catalog.Products.Queries.GetProducts;
 
 public record ProductDto(
     Guid Id,
+    string Code,
+    string? Barcode,
     string Name,
-    ProductCategory Category,
-    bool IsSellable,
-    bool IsIngredient,
+    Guid CategoryId,
+    ProductType Type,
+    bool IsStockable,
+    UnitOfMeasure BaseUnit,
     decimal SellingPrice,
     decimal? NightPrice,
-    UnitOfMeasure BaseUnit,
     bool IsActive);

@@ -80,7 +80,7 @@ dotnet test
 # Run by project
 dotnet test tests/SmartBar.Domain.Tests              # Unit tests (domain logic)
 dotnet test tests/SmartBar.Application.Tests          # Unit tests (validators, handlers — mocked DB)
-dotnet test tests/SmartBar.Application.IntegrationTests  # Integration tests (SQLite in-memory)
+dotnet test tests/SmartBar.Application.IntegrationTests  # Integration tests (PostgreSQL via Testcontainers, Docker requis)
 
 # Admin UI tests
 cd src/SmartBar.Admin && npm test

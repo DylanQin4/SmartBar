@@ -77,8 +77,5 @@ public class ApplicationDbContextInitialiser(
                 await _userManager.AddToRolesAsync(administrator, new [] { administratorRole.Name });
             }
         }
-
-        // Default data
-        await SupplierSeeder.SeedAsync(_context);
     }
 }

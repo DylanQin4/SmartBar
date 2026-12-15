@@ -1,4 +1,7 @@
-using SmartBar.Application.Common.Interfaces;
+﻿using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Features.Settings.Services;
+using SmartBar.Domain.Exceptions;
+using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.Application.Features.Sales.Orders.Commands.AddOrderLine;
@@ -8,13 +11,14 @@ public record AddOrderLineCommand : IRequest<Guid>
     public Guid OrderId { get; init; }
     public Guid ProductId { get; init; }
     public decimal Quantity { get; init; }
+
+    /// <summary>Unit sold (e.g. Pack). Defaults to the product's base unit.</summary>
+    public UnitOfMeasure? Unit { get; init; }
 }
 
-public class AddOrderLineCommandHandler(IApplicationDbContext context)
+public class AddOrderLineCommandHandler(IApplicationDbContext context, INightPricing nightPricing)
     : IRequestHandler<AddOrderLineCommand, Guid>
 {
-    private static readonly TimeOnly NightStartTime = new(21, 0);
-
     public async Task<Guid> Handle(AddOrderLineCommand request, CancellationToken cancellationToken)
     {
         var order = await context.Orders
@@ -28,20 +32,21 @@ public class AddOrderLineCommandHandler(IApplicationDbContext context)
 
         Guard.Against.NotFound(request.ProductId, product);
 
-        var currentTime = TimeOnly.FromDateTime(DateTime.UtcNow);
-        var unitPrice = product.GetPriceAt(currentTime, NightStartTime);
-        var priceType = product.NightPrice is not null && currentTime >= NightStartTime
-            ? PriceType.Night
-            : PriceType.Normal;
-        var stockEquivalentQty = product.ConvertToBaseUnit(request.Quantity, product.BaseUnit);
+        if (!product.IsActive)
+            throw new BuisnessRuleException($"Product {product.Name} is inactive.");
+
+        var unit = request.Unit ?? product.BaseUnit;
+        var isNight = await nightPricing.IsNightAsync(cancellationToken);
+        var (unitPrice, isNightPrice) = product.GetPrice(unit, isNight);
 
         var line = order.AddLine(
-            request.ProductId,
+            product.Id,
             product.Name,
+            unit,
             request.Quantity,
             unitPrice,
-            priceType,
-            stockEquivalentQty);
+            isNightPrice ? PriceType.Night : PriceType.Normal,
+            product.ToBaseQuantity(request.Quantity, unit));
 
         await context.SaveChangesAsync(cancellationToken);
 

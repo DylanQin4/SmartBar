@@ -15,7 +15,8 @@ namespace SmartBar.Application.IntegrationTests.Features.Purchasing.Commands;
 /// Tests the full purchase workflow: create supplier → create order → add lines → pay → verify state.
 /// Each handler call uses a fresh DbContext to mirror real scoped DI behavior.
 /// </summary>
-public class PurchaseOrderWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     private async Task<Guid> SeedSupplier()
     {
@@ -29,14 +30,13 @@ public class PurchaseOrderWorkflowTests : IntegrationTestBase
     private async Task<Guid> SeedProduct()
     {
         using var ctx = Database.CreateContext();
-        var handler = new CreateProductCommandHandler(ctx);
+        var handler = new CreateProductCommandHandler(ctx, Numbers(ctx));
         return await handler.Handle(
             new CreateProductCommand
             {
                 Name = $"Produit-{Guid.NewGuid():N}",
-                Category = ProductCategory.Beverage,
-                IsSellable = true,
-                IsIngredient = false,
+                CategoryId = await SeedCategory($"Cat-{Guid.NewGuid():N}"),
+                Type = ProductType.Beverage,
                 SellingPrice = 3000,
                 BaseUnit = UnitOfMeasure.Piece,
                 LowStockThreshold = 5

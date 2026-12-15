@@ -14,19 +14,19 @@ using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.Application.IntegrationTests.Features.Sales.Commands;
 
-public class SalesWorkflowTests : IntegrationTestBase
+[Collection(PostgresCollection.Name)]
+public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(fixture)
 {
     private async Task<Guid> SeedProduct()
     {
         using var ctx = Database.CreateContext();
-        var handler = new CreateProductCommandHandler(ctx);
+        var handler = new CreateProductCommandHandler(ctx, Numbers(ctx));
         return await handler.Handle(
             new CreateProductCommand
             {
                 Name = $"Produit-{Guid.NewGuid():N}",
-                Category = ProductCategory.Beverage,
-                IsSellable = true,
-                IsIngredient = false,
+                CategoryId = await SeedCategory($"Cat-{Guid.NewGuid():N}"),
+                Type = ProductType.Beverage,
                 SellingPrice = 3000,
                 NightPrice = 3500,
                 BaseUnit = UnitOfMeasure.Piece,
@@ -43,7 +43,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            orderId = await new CreateOrderCommandHandler(ctx).Handle(
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "Table 1" },
                 CancellationToken.None);
         }
@@ -51,7 +51,7 @@ public class SalesWorkflowTests : IntegrationTestBase
         Guid lineId;
         using (var ctx = Database.CreateContext())
         {
-            lineId = await new AddOrderLineCommandHandler(ctx).Handle(
+            lineId = await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 2 },
                 CancellationToken.None);
         }
@@ -76,7 +76,7 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            var handler = new CreateOrderCommandHandler(ctx);
+            var handler = new CreateOrderCommandHandler(ctx, Numbers(ctx));
             firstId = await handler.Handle(new CreateOrderCommand { Label = "Table 2" }, CancellationToken.None);
             secondId = await handler.Handle(new CreateOrderCommand { Label = "Table 2" }, CancellationToken.None);
         }
@@ -97,7 +97,7 @@ public class SalesWorkflowTests : IntegrationTestBase
         using var ctx = Database.CreateContext();
 
             await Assert.ThrowsAnyAsync<ArgumentException>(async () =>
-                await new CreateOrderCommandHandler(ctx).Handle(
+                await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "" },
                 CancellationToken.None));
     }
@@ -110,14 +110,14 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            orderId = await new CreateOrderCommandHandler(ctx).Handle(
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "Voiture rouge" },
                 CancellationToken.None);
         }
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -145,14 +145,14 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            orderId = await new CreateOrderCommandHandler(ctx).Handle(
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "Voiture rouge" },
                 CancellationToken.None);
         }
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -195,14 +195,14 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            orderId = await new CreateOrderCommandHandler(ctx).Handle(
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "Walk-in" },
                 CancellationToken.None);
         }
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -222,14 +222,14 @@ public class SalesWorkflowTests : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            orderId = await new CreateOrderCommandHandler(ctx).Handle(
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
                 new CreateOrderCommand { Label = "Walk-in" },
                 CancellationToken.None);
         }
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddOrderLineCommandHandler(ctx).Handle(
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
                 new AddOrderLineCommand { OrderId = orderId, ProductId = productId, Quantity = 1 },
                 CancellationToken.None);
         }
@@ -239,5 +239,24 @@ public class SalesWorkflowTests : IntegrationTestBase
             await new CloseOrderCommandHandler(verify).Handle(
                 new CloseOrderCommand { OrderId = orderId, CustomerId = Guid.NewGuid() },
                 CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateOrder_Concurrently_AllNumbersAreUnique()
+    {
+        // Each request has its own DbContext, like concurrent HTTP requests.
+        var tasks = Enumerable.Range(1, 20).Select(async i =>
+        {
+            await using var ctx = Database.CreateContext();
+            return await new CreateOrderCommandHandler(ctx, Numbers(ctx)).Handle(
+                new CreateOrderCommand { Label = $"Table {i}" }, CancellationToken.None);
+        });
+
+        await Task.WhenAll(tasks);
+
+        using var verify = Database.CreateContext();
+        var numbers = await verify.Orders.Select(o => o.Number).ToListAsync();
+        Assert.Equal(20, numbers.Count);
+        Assert.Equal(20, numbers.Distinct().Count());
     }
 }
