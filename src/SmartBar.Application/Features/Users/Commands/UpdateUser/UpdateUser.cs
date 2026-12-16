@@ -19,23 +19,25 @@ public class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
     }
 }
 
-public class UpdateUserCommandHandler(IApplicationDbContext context, ISessionService sessions) : IRequestHandler<UpdateUserCommand>
+public class UpdateUserCommandHandler(IApplicationDbContext context, ISessionService sessions, IExclusiveLock exclusiveLock)
+    : IRequestHandler<UpdateUserCommand>
 {
-    public async Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
-    {
-        var user = await context.Users.SingleOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
-        Guard.Against.NotFound(request.Id, user);
+    public Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
+        => exclusiveLock.RunAsync(ExclusiveLockKey.Administrators, async () =>
+        {
+            var user = await context.Users.SingleOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+            Guard.Against.NotFound(request.Id, user);
 
-        var roles = RoleList.Combine(request.Roles);
-        var rolesChanged = roles != user.Roles;
-        if (rolesChanged && user.HasRole(UserRoles.Administrator) && !roles.HasFlag(UserRoles.Administrator))
-            await AdministratorGuard.EnsureAnotherActiveAdministratorAsync(context, user.Id, cancellationToken);
+            var roles = RoleList.Combine(request.Roles);
+            var rolesChanged = roles != user.Roles;
+            if (rolesChanged && user.HasRole(UserRoles.Administrator) && !roles.HasFlag(UserRoles.Administrator))
+                await AdministratorGuard.EnsureAnotherActiveAdministratorAsync(context, user.Id, cancellationToken);
 
-        user.Rename(request.FirstName, request.LastName);
-        user.SetRoles(roles);
-        await context.SaveChangesAsync(cancellationToken);
+            user.Rename(request.FirstName, request.LastName);
+            user.SetRoles(roles);
+            await context.SaveChangesAsync(cancellationToken);
 
-        if (rolesChanged)
-            await sessions.EndAllAsync(user.Id, exceptSessionId: null, cancellationToken);
-    }
+            if (rolesChanged)
+                await sessions.EndAllAsync(user.Id, exceptSessionId: null, cancellationToken);
+        }, cancellationToken);
 }

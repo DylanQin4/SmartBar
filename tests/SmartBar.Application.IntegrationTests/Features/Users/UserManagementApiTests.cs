@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.IntegrationTests.Infrastructure;
 using SmartBar.Domain.Features.Users.Enums;
 
@@ -125,5 +126,32 @@ public class UserManagementApiTests(PostgresFixture fixture) : IntegrationTestBa
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/users/sessions/{rabeSession.Id}")).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await api.NewDevice().LoginAsync("koto", ApiFactory.Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TwoAdministrators_DeactivatingEachOtherAtOnce_LeaveOneActive()
+    {
+        await using var api = new ApiFactory(Database);
+        for (var round = 0; round < 5; round++)
+        {
+            var a = await api.CreateUserAsync($"admina{round}", UserRoles.Administrator);
+            var b = await api.CreateUserAsync($"adminb{round}", UserRoles.Administrator);
+            var asA = await api.LoggedInAsync($"admina{round}");
+            var asB = await api.LoggedInAsync($"adminb{round}");
+
+            var responses = await Task.WhenAll(
+                asA.PostAsync($"/api/users/{b.Id}/deactivate", null),
+                asB.PutAsJsonAsync($"/api/users/{a.Id}", new { firstName = "A", roles = new[] { UserRoles.Cashier } }));
+
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+            Assert.Single(responses, r => r.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
+
+            using var db = Database.CreateContext();
+            var activeAdministrators = await ((SmartBar.Application.Common.Interfaces.IApplicationDbContext)db).Users
+                .CountAsync(u => u.IsActive && (u.Roles & UserRoles.Administrator) == UserRoles.Administrator);
+            Assert.Equal(1, activeAdministrators);
+
+            await ((SmartBar.Application.Common.Interfaces.IApplicationDbContext)db).Users.ExecuteDeleteAsync();
+        }
     }
 }

@@ -6,22 +6,25 @@ namespace SmartBar.Application.Features.Users.Commands.DeactivateUser;
 
 public record DeactivateUserCommand(Guid Id) : IRequest;
 
-public class DeactivateUserCommandHandler(IApplicationDbContext context, ISessionService sessions, IUser currentUser)
+public class DeactivateUserCommandHandler(IApplicationDbContext context, ISessionService sessions, IUser currentUser, IExclusiveLock exclusiveLock)
     : IRequestHandler<DeactivateUserCommand>
 {
-    public async Task Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
+    public Task Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
     {
         if (request.Id.ToString() == currentUser.Id)
             throw new BuisnessRuleException("You cannot deactivate your own account.");
 
-        var user = await context.Users.SingleOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
-        Guard.Against.NotFound(request.Id, user);
+        return exclusiveLock.RunAsync(ExclusiveLockKey.Administrators, async () =>
+        {
+            var user = await context.Users.SingleOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+            Guard.Against.NotFound(request.Id, user);
 
-        if (user.CanApproveSensitiveActions)
-            await AdministratorGuard.EnsureAnotherActiveAdministratorAsync(context, user.Id, cancellationToken);
+            if (user.CanApproveSensitiveActions)
+                await AdministratorGuard.EnsureAnotherActiveAdministratorAsync(context, user.Id, cancellationToken);
 
-        user.Deactivate();
-        await context.SaveChangesAsync(cancellationToken);
-        await sessions.EndAllAsync(user.Id, exceptSessionId: null, cancellationToken);
+            user.Deactivate();
+            await context.SaveChangesAsync(cancellationToken);
+            await sessions.EndAllAsync(user.Id, exceptSessionId: null, cancellationToken);
+        }, cancellationToken);
     }
 }

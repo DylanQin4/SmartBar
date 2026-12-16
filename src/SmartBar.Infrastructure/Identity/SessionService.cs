@@ -7,8 +7,6 @@ namespace SmartBar.Infrastructure.Identity;
 
 public class SessionService(ApplicationDbContext context, TimeProvider timeProvider) : ISessionService
 {
-    private const long CashierLoginLockKey = 0x5B_CA5E;
-
     public async Task<StartedSession> StartAsync(Guid userId, bool exclusiveCashier, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -28,7 +26,7 @@ public class SessionService(ApplicationDbContext context, TimeProvider timeProvi
 
         if (exclusiveCashier)
         {
-            await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({CashierLoginLockKey})", cancellationToken);
+            await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({(long)ExclusiveLockKey.CashierLogin})", cancellationToken);
 
             var anotherCashierIsLoggedIn = await Active(now)
                 .AnyAsync(s => s.IsExclusiveCashier && s.UserId != userId, cancellationToken);

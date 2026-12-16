@@ -32,6 +32,7 @@ public static class DependencyInjection
 
         builder.Services.AddScoped<ApplicationDbContextInitialiser>();
         builder.Services.AddScoped<INumberSequence, DatabaseNumberSequence>();
+        builder.Services.AddScoped<IExclusiveLock, DatabaseExclusiveLock>();
 
         builder.Services.AddIdentityCredentials();
         builder.Services.AddScoped<ISessionService, SessionService>();
