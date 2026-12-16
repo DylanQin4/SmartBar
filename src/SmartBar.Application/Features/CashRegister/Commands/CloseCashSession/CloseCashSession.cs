@@ -5,7 +5,7 @@ using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.Application.Features.CashRegister.Commands.CloseCashSession;
 
-public record CloseCashSessionCommand : IRequest
+public record CloseCashSessionCommand : IRequest, ISensitiveRequest
 {
     public Guid Id { get; init; }
 

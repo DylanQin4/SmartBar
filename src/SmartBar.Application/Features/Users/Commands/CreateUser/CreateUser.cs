@@ -6,7 +6,7 @@ using SmartBar.Domain.Features.Users.Enums;
 namespace SmartBar.Application.Features.Users.Commands.CreateUser;
 
 public record CreateUserCommand(string UserName, string FirstName, string? LastName, IReadOnlyList<UserRoles> Roles, string Password)
-    : IRequest<Guid>;
+    : IRequest<Guid>, ISensitiveRequest;
 
 public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 {

@@ -2,7 +2,7 @@ using SmartBar.Application.Common.Interfaces;
 
 namespace SmartBar.Application.Features.Users.Commands.ResetUserPassword;
 
-public record ResetUserPasswordCommand(Guid Id, string NewPassword) : IRequest;
+public record ResetUserPasswordCommand(Guid Id, string NewPassword) : IRequest, ISensitiveRequest;
 
 public class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPasswordCommand>
 {

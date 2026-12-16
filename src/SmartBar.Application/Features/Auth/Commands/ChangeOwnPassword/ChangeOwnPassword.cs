@@ -2,7 +2,7 @@ using SmartBar.Application.Common.Interfaces;
 
 namespace SmartBar.Application.Features.Auth.Commands.ChangeOwnPassword;
 
-public record ChangeOwnPasswordCommand(string CurrentPassword, string NewPassword) : IRequest;
+public record ChangeOwnPasswordCommand(string CurrentPassword, string NewPassword) : IRequest, ISensitiveRequest;
 
 public class ChangeOwnPasswordCommandValidator : AbstractValidator<ChangeOwnPasswordCommand>
 {

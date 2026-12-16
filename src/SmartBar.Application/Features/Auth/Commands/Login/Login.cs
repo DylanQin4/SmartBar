@@ -4,7 +4,7 @@ using SmartBar.Domain.Features.Users.Entities;
 
 namespace SmartBar.Application.Features.Auth.Commands.Login;
 
-public record LoginCommand(string UserName, string Password) : IRequest<LoginResult>;
+public record LoginCommand(string UserName, string Password) : IRequest<LoginResult>, ISensitiveRequest;
 
 public record LoginResult(string SessionToken, DateTime ExpiresAt, CurrentUserDto User);
 

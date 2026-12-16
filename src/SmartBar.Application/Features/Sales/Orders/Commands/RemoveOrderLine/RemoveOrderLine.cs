@@ -3,7 +3,7 @@ using SmartBar.Application.Common.Security;
 
 namespace SmartBar.Application.Features.Sales.Orders.Commands.RemoveOrderLine;
 
-public record RemoveOrderLineCommand(Guid OrderId, Guid LineId, ApprovalCredentials? Approval = null) : IRequest;
+public record RemoveOrderLineCommand(Guid OrderId, Guid LineId, ApprovalCredentials? Approval = null) : IRequest, ISensitiveRequest;
 
 public class RemoveOrderLineCommandHandler(IApplicationDbContext context, IApprovalService approval)
     : IRequestHandler<RemoveOrderLineCommand>
