@@ -47,16 +47,36 @@ public class ApplicationDbContextInitialiser(
         }
     }
 
+    public const int SeedAttempts = 6;
+
+    public TimeSpan SeedRetryDelay { get; set; } = TimeSpan.FromSeconds(5);
+
     public async Task SeedAsync()
     {
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            await SeedFirstAdministratorAsync();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "An error occurred while seeding the database.");
-            throw;
+            try
+            {
+                await SeedFirstAdministratorAsync();
+                return;
+            }
+            catch (Exception ex) when (!environment.IsDevelopment())
+            {
+                context.ChangeTracker.Clear();
+                if (attempt == SeedAttempts)
+                {
+                    logger.LogError(ex, "Could not check or create the first administrator after {Attempts} attempts. The API starts anyway: apply the migrations, then restart it.", SeedAttempts);
+                    return;
+                }
+
+                logger.LogWarning(ex, "Database not ready (attempt {Attempt} of {Attempts}); retrying in {Delay}.", attempt, SeedAttempts, SeedRetryDelay);
+                await Task.Delay(SeedRetryDelay);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "An error occurred while seeding the database.");
+                throw;
+            }
         }
     }
 
