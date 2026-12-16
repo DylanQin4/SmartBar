@@ -25,11 +25,19 @@ public class LoginCommandHandler(IApplicationDbContext context, IIdentityService
         var userName = User.NormalizeUserName(request.UserName);
         var user = await context.Users.AsNoTracking().SingleOrDefaultAsync(u => u.UserName == userName, cancellationToken);
 
-        if (user is null || !user.IsActive
-            || await identity.CheckPasswordAsync(user.Id, request.Password, cancellationToken) != PasswordCheck.Success)
-            throw new UnauthorizedAccessException("Invalid user name or password, or account temporarily locked.");
+        if (user is null || !user.IsActive)
+        {
+            await identity.SimulatePasswordCheckAsync(request.Password, cancellationToken);
+            throw InvalidCredentials();
+        }
+
+        if (await identity.CheckPasswordAsync(user.Id, request.Password, cancellationToken) != PasswordCheck.Success)
+            throw InvalidCredentials();
 
         var session = await sessions.StartAsync(user.Id, exclusiveCashier: user.IsCashierOnly, cancellationToken);
         return new LoginResult(session.Token, session.ExpiresAt, CurrentUserDto.From(user));
     }
+
+    private static UnauthorizedAccessException InvalidCredentials()
+        => new("Invalid user name or password, or account temporarily locked.");
 }

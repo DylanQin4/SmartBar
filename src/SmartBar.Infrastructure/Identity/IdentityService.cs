@@ -7,6 +7,8 @@ namespace SmartBar.Infrastructure.Identity;
 
 public class IdentityService(UserManager<ApplicationUser> userManager) : IIdentityService
 {
+    private static string? _dummyHash;
+
     public async Task CreateCredentialsAsync(Guid userId, string userName, string password, CancellationToken cancellationToken)
     {
         var account = new ApplicationUser { Id = userId.ToString(), UserName = userName };
@@ -17,10 +19,16 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
     {
         var account = await userManager.FindByIdAsync(userId.ToString());
         if (account is null)
+        {
+            await SimulatePasswordCheckAsync(password, cancellationToken);
             return PasswordCheck.Failed;
+        }
 
         if (await userManager.IsLockedOutAsync(account))
+        {
+            await SimulatePasswordCheckAsync(password, cancellationToken);
             return PasswordCheck.LockedOut;
+        }
 
         if (await userManager.CheckPasswordAsync(account, password))
         {
@@ -30,6 +38,14 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
 
         await userManager.AccessFailedAsync(account);
         return await userManager.IsLockedOutAsync(account) ? PasswordCheck.LockedOut : PasswordCheck.Failed;
+    }
+
+    public Task SimulatePasswordCheckAsync(string password, CancellationToken cancellationToken)
+    {
+        var dummy = new ApplicationUser();
+        var dummyHash = _dummyHash ??= userManager.PasswordHasher.HashPassword(dummy, Guid.NewGuid().ToString());
+        userManager.PasswordHasher.VerifyHashedPassword(dummy, dummyHash, password);
+        return Task.CompletedTask;
     }
 
     public async Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)

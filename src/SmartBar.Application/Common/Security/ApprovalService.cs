@@ -25,8 +25,13 @@ public class ApprovalService(IUser currentUser, IApplicationDbContext context, I
         var userName = User.NormalizeUserName(credentials.UserName);
         var approver = await context.Users.AsNoTracking().SingleOrDefaultAsync(u => u.UserName == userName, cancellationToken);
 
-        if (approver is null || !approver.CanApproveSensitiveActions
-            || await identity.CheckPasswordAsync(approver.Id, credentials.Password, cancellationToken) != PasswordCheck.Success)
+        if (approver is null || !approver.CanApproveSensitiveActions)
+        {
+            await identity.SimulatePasswordCheckAsync(credentials.Password, cancellationToken);
+            throw new ForbiddenAccessException("Approval refused.");
+        }
+
+        if (await identity.CheckPasswordAsync(approver.Id, credentials.Password, cancellationToken) != PasswordCheck.Success)
             throw new ForbiddenAccessException("Approval refused.");
 
         return approver.Id;
