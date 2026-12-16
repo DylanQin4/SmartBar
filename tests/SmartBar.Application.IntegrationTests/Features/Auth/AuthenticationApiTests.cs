@@ -52,16 +52,29 @@ public class AuthenticationApiTests(PostgresFixture fixture) : IntegrationTestBa
     }
 
     [Fact]
-    public async Task WrongPassword_IsUnauthorized_AndFiveFailuresLockTheAccount()
+    public async Task WrongPassword_IsUnauthorized_AndTooManyFailuresLockTheAccount()
     {
         await using var api = Api();
         await api.CreateUserAsync("rabe", UserRoles.Cashier);
         var client = api.NewDevice();
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < LockoutPolicy.MaxFailedAttempts; i++)
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.LoginAsync("rabe", "Mauvais1!")).StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.LoginAsync("rabe", ApiFactory.Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task FailuresBelowTheLimit_DoNotLockTheAccount()
+    {
+        await using var api = Api();
+        await api.CreateUserAsync("rabe", UserRoles.Cashier);
+        var client = api.NewDevice();
+
+        for (var i = 0; i < LockoutPolicy.MaxFailedAttempts - 1; i++)
+            await client.LoginAsync("rabe", "Mauvais1!");
+
+        Assert.Equal(HttpStatusCode.OK, (await client.LoginAsync("rabe", ApiFactory.Password)).StatusCode);
     }
 
     [Fact]
@@ -183,7 +196,7 @@ public class AuthenticationApiTests(PostgresFixture fixture) : IntegrationTestBa
         await api.CreateUserAsync("rabe", UserRoles.Cashier);
         var client = await api.LoggedInAsync("rabe");
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < LockoutPolicy.MaxFailedAttempts; i++)
         {
             var response = await client.PostAsJsonAsync("/api/auth/password",
                 new { currentPassword = "Mauvais1!", newPassword = "Nouveau2pass!" });

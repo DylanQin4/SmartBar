@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartBar.Infrastructure.Identity;
 using SmartBar.Application.IntegrationTests.Infrastructure;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Users.Enums;
@@ -64,7 +65,7 @@ public class ApprovalApiTests(PostgresFixture fixture) : IntegrationTestBase(fix
     {
         await using var setup = await OpenTillAsync();
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < LockoutPolicy.MaxFailedAttempts; i++)
             await CloseTill(setup.Cashier, setup.SessionId, new { userName = "owner", password = "Mauvais1!" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await setup.Api.NewDevice().LoginAsync("owner", ApiFactory.Password)).StatusCode);

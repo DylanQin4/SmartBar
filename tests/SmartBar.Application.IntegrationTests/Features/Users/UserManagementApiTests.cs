@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using SmartBar.Infrastructure.Identity;
 using SmartBar.Application.IntegrationTests.Infrastructure;
 using SmartBar.Domain.Features.Users.Enums;
 
@@ -100,7 +101,7 @@ public class UserManagementApiTests(PostgresFixture fixture) : IntegrationTestBa
         await using var _ = api;
         var id = await Create(admin, "rabe", UserRoles.Cashier);
         var cashier = await api.LoggedInAsync("rabe");
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < LockoutPolicy.MaxFailedAttempts; i++)
             await api.NewDevice().LoginAsync("rabe", "Mauvais1!");
 
         var response = await admin.PostAsJsonAsync($"/api/users/{id}/password", new { newPassword = "Nouveau2pass!" });

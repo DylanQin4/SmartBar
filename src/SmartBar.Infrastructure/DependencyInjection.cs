@@ -65,8 +65,8 @@ public static class DependencyInjection
                 options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyz0123456789._-";
                 options.Password.RequiredLength = 8;
                 options.Lockout.AllowedForNewUsers = true;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.MaxFailedAccessAttempts = LockoutPolicy.MaxFailedAttempts;
+                options.Lockout.DefaultLockoutTimeSpan = LockoutPolicy.Duration;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>();
     }
