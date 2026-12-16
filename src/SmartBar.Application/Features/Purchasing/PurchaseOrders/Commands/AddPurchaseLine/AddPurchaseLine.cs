@@ -1,9 +1,9 @@
 using SmartBar.Domain.Exceptions;
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Features.Stock.Services;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 using SmartBar.Domain.Features.Purchasing.Entities;
-using SmartBar.Domain.Features.Stock.Entities;
 using SmartBar.Domain.Features.Stock.Enums;
 
 namespace SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddPurchaseLine;
@@ -17,7 +17,7 @@ public record AddPurchaseLineCommand : IRequest<Guid>
     public decimal UnitPrice { get; init; }
 }
 
-public class AddPurchaseLineCommandHandler(IApplicationDbContext context)
+public class AddPurchaseLineCommandHandler(IApplicationDbContext context, IStockService stockService)
     : IRequestHandler<AddPurchaseLineCommand, Guid>
 {
     public async Task<Guid> Handle(AddPurchaseLineCommand request, CancellationToken cancellationToken)
@@ -46,29 +46,8 @@ public class AddPurchaseLineCommandHandler(IApplicationDbContext context)
         var quantityInBaseUnit = product.GetQuantityInBaseUnit(request.Unit);
         var baseQty = request.Quantity * quantityInBaseUnit;
         var baseUnitCost = new Money(request.UnitPrice / quantityInBaseUnit);
-        var movement = StockMovement.Create(
-            request.ProductId,
-            baseQty,
-            StockDirection.In,
-            StockMovementType.Purchase,
-            nameof(PurchaseOrder),
-            order.Id,
-            baseUnitCost,
-            null);
-
-        context.StockMovements.Add(movement);
-
-        // Update or create StockItem
-        var stockItem = await context.StockItems
-            .SingleOrDefaultAsync(s => s.ProductId == request.ProductId, cancellationToken);
-
-        if (stockItem is null)
-        {
-            stockItem = StockItem.Create(request.ProductId);
-            context.StockItems.Add(stockItem);
-        }
-
-        stockItem.ApplyMovement(baseQty, StockDirection.In);
+        await stockService.RecordAsync(request.ProductId, baseQty, StockDirection.In, StockMovementType.Purchase,
+            nameof(PurchaseOrder), order.Id, baseUnitCost, null, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 

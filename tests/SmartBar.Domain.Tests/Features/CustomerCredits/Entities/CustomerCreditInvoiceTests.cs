@@ -1,3 +1,4 @@
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 using SmartBar.Domain.Features.CustomerCredits.Entities;
 
@@ -23,7 +24,7 @@ public class CustomerCreditInvoiceTests
     [Fact]
     public void Create_WithoutRemainingAmount_Throws()
     {
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<BuisnessRuleException>(() =>
             CustomerCreditInvoice.Create(
                 Guid.NewGuid(),
                 Guid.NewGuid(),

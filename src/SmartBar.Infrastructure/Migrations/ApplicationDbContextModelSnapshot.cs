@@ -610,8 +610,17 @@ namespace SmartBar.Infrastructure.Migrations
                     b.Property<DateTime>("OpenedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -670,6 +679,38 @@ namespace SmartBar.Infrastructure.Migrations
                     b.HasIndex("OrderId");
 
                     b.ToTable("OrderLines");
+                });
+
+            modelBuilder.Entity("SmartBar.Domain.Features.Sales.Entities.OrderPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("CashSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashSessionId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("PaidAt");
+
+                    b.ToTable("OrderPayments");
                 });
 
             modelBuilder.Entity("SmartBar.Domain.Features.Settings.Entities.AppSettings", b =>
@@ -1526,6 +1567,15 @@ namespace SmartBar.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartBar.Domain.Features.Sales.Entities.OrderPayment", b =>
+                {
+                    b.HasOne("SmartBar.Domain.Features.Sales.Entities.Order", null)
+                        .WithMany("Payments")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SmartBar.Domain.Features.Stock.Entities.StockMovement", b =>
                 {
                     b.OwnsOne("SmartBar.Domain.Features.Catalog.ValueObjects.Money", "UnitValue", b1 =>
@@ -1570,6 +1620,8 @@ namespace SmartBar.Infrastructure.Migrations
             modelBuilder.Entity("SmartBar.Domain.Features.Sales.Entities.Order", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Payments");
                 });
 #pragma warning restore 612, 618
         }
