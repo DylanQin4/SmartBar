@@ -13,6 +13,7 @@ builder.Services.AddApplicationServices();
 builder.AddInfrastructureServices();
 
 builder.Services.AddScoped<IUser, CurrentUser>();
+builder.Services.AddReverseProxySupport(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -28,6 +29,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 await app.InitialiseDatabaseAsync();
 

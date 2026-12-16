@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +11,11 @@ using UserAccount = SmartBar.Domain.Features.Users.Entities.User;
 
 namespace SmartBar.Application.IntegrationTests.Infrastructure;
 
-public sealed class ApiFactory(TestDatabase database, int authenticationPermitLimit = 1000) : WebApplicationFactory<Program>
+public sealed class ApiFactory(
+    TestDatabase database,
+    int authenticationPermitLimit = 1000,
+    IReadOnlyDictionary<string, string?>? settings = null,
+    IPAddress? remoteIp = null) : WebApplicationFactory<Program>
 {
     public const string Password = "Mot2passe!";
 
@@ -18,6 +24,11 @@ public sealed class ApiFactory(TestDatabase database, int authenticationPermitLi
         builder.UseEnvironment("Testing");
         builder.UseSetting($"ConnectionStrings:{ConnectionStrings.Database}", database.ConnectionString);
         builder.UseSetting("RateLimiting:Authentication:PermitLimit", authenticationPermitLimit.ToString());
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+            builder.UseSetting(key, value);
+
+        if (remoteIp is not null)
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter(remoteIp)));
     }
 
     public HttpClient NewDevice() => CreateClient(new WebApplicationFactoryClientOptions
@@ -45,6 +56,19 @@ public sealed class ApiFactory(TestDatabase database, int authenticationPermitLi
         response.EnsureSuccessStatusCode();
         return client;
     }
+}
+
+public sealed class RemoteIpStartupFilter(IPAddress remoteIp) : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.RemoteIpAddress = remoteIp;
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
 }
 
 public static class ApiClientExtensions
