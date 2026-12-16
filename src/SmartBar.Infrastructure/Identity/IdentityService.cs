@@ -50,22 +50,31 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
 
     public async Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)
     {
-        var account = await FindAsync(userId);
-        ThrowIfFailed(await userManager.ChangePasswordAsync(account, currentPassword, newPassword), "CurrentPassword");
+        var check = await CheckPasswordAsync(userId, currentPassword, cancellationToken);
+        if (check != PasswordCheck.Success)
+            throw new ValidationException([new ValidationFailure("CurrentPassword", check == PasswordCheck.LockedOut
+                ? "Too many failed attempts: the account is temporarily locked."
+                : "Incorrect password.")]);
+
+        await ReplacePasswordAsync(await FindAsync(userId), newPassword);
     }
 
     public async Task ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
     {
         var account = await FindAsync(userId);
+        await ReplacePasswordAsync(account, newPassword);
+        await userManager.SetLockoutEndDateAsync(account, null);
+        await userManager.ResetAccessFailedCountAsync(account);
+    }
 
+    private async Task ReplacePasswordAsync(ApplicationUser account, string newPassword)
+    {
         foreach (var validator in userManager.PasswordValidators)
             ThrowIfFailed(await validator.ValidateAsync(userManager, account, newPassword), "NewPassword");
 
         if (await userManager.HasPasswordAsync(account))
             ThrowIfFailed(await userManager.RemovePasswordAsync(account), "NewPassword");
         ThrowIfFailed(await userManager.AddPasswordAsync(account, newPassword), "NewPassword");
-        await userManager.SetLockoutEndDateAsync(account, null);
-        await userManager.ResetAccessFailedCountAsync(account);
     }
 
     private async Task<ApplicationUser> FindAsync(Guid userId)

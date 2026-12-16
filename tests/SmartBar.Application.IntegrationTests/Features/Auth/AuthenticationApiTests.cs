@@ -176,5 +176,26 @@ public class AuthenticationApiTests(PostgresFixture fixture) : IntegrationTestBa
         Assert.Equal(HttpStatusCode.OK, (await api.NewDevice().LoginAsync("rabe", "Nouveau2pass!")).StatusCode);
     }
 
+    [Fact]
+    public async Task WrongCurrentPasswords_OnPasswordChange_LockTheAccount()
+    {
+        await using var api = Api();
+        await api.CreateUserAsync("rabe", UserRoles.Cashier);
+        var client = await api.LoggedInAsync("rabe");
+
+        for (var i = 0; i < 5; i++)
+        {
+            var response = await client.PostAsJsonAsync("/api/auth/password",
+                new { currentPassword = "Mauvais1!", newPassword = "Nouveau2pass!" });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        var withRightPassword = await client.PostAsJsonAsync("/api/auth/password",
+            new { currentPassword = ApiFactory.Password, newPassword = "Nouveau2pass!" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, withRightPassword.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.NewDevice().LoginAsync("rabe", ApiFactory.Password)).StatusCode);
+    }
+
     private record MeDto(Guid Id, string UserName, List<UserRoles> Roles);
 }
