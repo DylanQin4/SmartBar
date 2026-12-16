@@ -80,7 +80,10 @@ public class CloseOrderCommandHandler(IApplicationDbContext context, IStockServi
             return;
         }
 
-        var customerId = request.CustomerId ?? order.CustomerId;
+        // The customer already on the order only matters when a credit invoice is created:
+        // a fully paid order closes even if that customer has been deactivated since.
+        var customerId = request.CustomerId
+            ?? (order.RemainingAmount.Amount > 0 ? order.CustomerId : null);
         if (customerId is null)
             return;
 

@@ -10,7 +10,9 @@ using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderPayment;
 using SmartBar.Application.Features.Sales.Orders.Commands.CloseOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
 using SmartBar.Application.IntegrationTests.Infrastructure;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Enums;
+using SmartBar.Domain.Features.Customers.Entities;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 using SmartBar.Domain.Features.Stock.Enums;
@@ -181,5 +183,56 @@ public class CloseOrderTests(PostgresFixture fixture) : IntegrationTestBase(fixt
 
         await closing.SaveChangesAsync();
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => paying.SaveChangesAsync());
+    }
+
+    /// <summary>An order of one snack (500) for a customer, who is deactivated after <paramref name="paid"/> is paid.</summary>
+    private async Task<(Guid OrderId, Guid CustomerId)> OrderForCustomerDeactivatedSince(decimal paid)
+    {
+        var snackId = await CreateProduct("Mofo gasy", ProductType.Snack, 500);
+        var customer = Customer.Create("Rakoto", null, null);
+        Guid orderId;
+        using (var ctx = Database.CreateContext())
+        {
+            ctx.Customers.Add(customer);
+            await ctx.SaveChangesAsync();
+            orderId = await new CreateOrderCommandHandler(ctx, Numbers(ctx))
+                .Handle(new CreateOrderCommand { Label = "Table 3", CustomerId = customer.Id }, CancellationToken.None);
+            await new AddOrderLineCommandHandler(ctx, DayPricing(ctx)).Handle(
+                new AddOrderLineCommand { OrderId = orderId, ProductId = snackId, Quantity = 1 }, CancellationToken.None);
+        }
+
+        if (paid > 0)
+        {
+            await OpenTill();
+            await Pay(orderId, paid);
+        }
+
+        using (var ctx = Database.CreateContext())
+        {
+            var saved = await ctx.Customers.SingleAsync(c => c.Id == customer.Id);
+            saved.Update(saved.DisplayName, null, null, isActive: false);
+            await ctx.SaveChangesAsync();
+        }
+
+        return (orderId, customer.Id);
+    }
+
+    [Fact]
+    public async Task FullyPaid_WithCustomerDeactivatedSince_StillCloses()
+    {
+        var (orderId, customerId) = await OrderForCustomerDeactivatedSince(paid: 500);
+
+        var result = await Close(new CloseOrderCommand { OrderId = orderId });
+
+        Assert.Equal(OrderOutcome.Paid, result.Outcome);
+        Assert.Equal(customerId, result.CustomerId);
+    }
+
+    [Fact]
+    public async Task NotFullyPaid_WithCustomerDeactivatedSince_IsRejected()
+    {
+        var (orderId, _) = await OrderForCustomerDeactivatedSince(paid: 0);
+
+        await Assert.ThrowsAsync<BuisnessRuleException>(() => Close(new CloseOrderCommand { OrderId = orderId }));
     }
 }
