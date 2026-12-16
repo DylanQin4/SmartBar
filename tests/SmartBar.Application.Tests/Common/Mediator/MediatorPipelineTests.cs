@@ -24,7 +24,6 @@ public class MediatorPipelineTests
         services.AddApplicationServices();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton(Substitute.For<IUser>());
-        services.AddSingleton(Substitute.For<IIdentityService>());
         services.AddSingleton(_context);
         services.AddSingleton(Substitute.For<INumberSequence>());
 

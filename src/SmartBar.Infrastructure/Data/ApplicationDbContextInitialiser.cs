@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SmartBar.Domain.Constants;
 using SmartBar.Infrastructure.Data.Seeds;
 using SmartBar.Infrastructure.Identity;
 
@@ -25,9 +24,7 @@ public static class InitialiserExtensions
 public class ApplicationDbContextInitialiser(
     ILogger<ApplicationDbContextInitialiser> _logger,
     ApplicationDbContext _context,
-    UserManager<ApplicationUser> _userManager,
-    RoleManager<IdentityRole> _roleManager
-    )
+    UserManager<ApplicationUser> _userManager)
 {
 
     public async Task InitialiseAsync()
@@ -58,24 +55,11 @@ public class ApplicationDbContextInitialiser(
 
     public async Task TrySeedAsync()
     {
-        // Default roles
-        var administratorRole = new IdentityRole(Roles.Administrator);
-
-        if (_roleManager.Roles.All(r => r.Name != administratorRole.Name))
-        {
-            await _roleManager.CreateAsync(administratorRole);
-        }
-
-        // Default users
         var administrator = new ApplicationUser { UserName = "Admin", Email = "admin@localhost" };
 
         if (_userManager.Users.All(u => u.UserName != administrator.UserName))
         {
             await _userManager.CreateAsync(administrator, "Administrator1!");
-            if (!string.IsNullOrWhiteSpace(administratorRole.Name))
-            {
-                await _userManager.AddToRolesAsync(administrator, new [] { administratorRole.Name });
-            }
         }
     }
 }
