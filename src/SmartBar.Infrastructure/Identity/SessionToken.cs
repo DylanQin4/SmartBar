@@ -11,6 +11,7 @@ public static class SessionToken
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromHours(3);
     public static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromHours(18);
     public static readonly TimeSpan LastSeenResolution = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
 
     public static string Generate() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 

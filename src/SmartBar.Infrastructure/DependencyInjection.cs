@@ -35,6 +35,7 @@ public static class DependencyInjection
 
         builder.Services.AddIdentityCredentials();
         builder.Services.AddScoped<ISessionService, SessionService>();
+        builder.Services.AddHostedService<SessionCleanupService>();
 
         builder.Services
             .AddAuthentication(SessionAuthenticationHandler.SchemeName)
