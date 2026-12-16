@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.CashRegister.Services;
@@ -55,6 +56,8 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
 
     protected static ICashRegister CashRegisterFor(ApplicationDbContext ctx)
         => new CashRegisterService(ctx, new FixedTimeProvider(DayTimeUtc));
+
+    protected IdentityTestScope IdentityScope() => new(Database);
 
     protected static IStockService StockFor(ApplicationDbContext ctx) => new StockService(ctx);
 

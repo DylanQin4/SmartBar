@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using SmartBar.Infrastructure.Data.Seeds;
-using SmartBar.Infrastructure.Identity;
+using SmartBar.Application.Common.Interfaces;
+using SmartBar.Domain.Features.Users.Entities;
+using SmartBar.Domain.Features.Users.Enums;
 
 namespace SmartBar.Infrastructure.Data;
 
@@ -13,29 +15,34 @@ public static class InitialiserExtensions
     public static async Task InitialiseDatabaseAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
-
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
 
-        await initialiser.InitialiseAsync();
+        if (app.Environment.IsDevelopment())
+            await initialiser.InitialiseAsync();
+
         await initialiser.SeedAsync();
     }
 }
 
 public class ApplicationDbContextInitialiser(
-    ILogger<ApplicationDbContextInitialiser> _logger,
-    ApplicationDbContext _context,
-    UserManager<ApplicationUser> _userManager)
+    ILogger<ApplicationDbContextInitialiser> logger,
+    ApplicationDbContext context,
+    IIdentityService identityService,
+    IConfiguration configuration,
+    IHostEnvironment environment)
 {
+    public const string AdminUserNameKey = "Bootstrap:Admin:UserName";
+    public const string AdminPasswordKey = "Bootstrap:Admin:Password";
 
     public async Task InitialiseAsync()
     {
         try
         {
-            await _context.Database.MigrateAsync();
+            await context.Database.MigrateAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An error occurred while initialising the database.");
+            logger.LogError(ex, "An error occurred while initialising the database.");
             throw;
         }
     }
@@ -44,22 +51,32 @@ public class ApplicationDbContextInitialiser(
     {
         try
         {
-            await TrySeedAsync();
+            await SeedFirstAdministratorAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An error occurred while seeding the database.");
+            logger.LogError(ex, "An error occurred while seeding the database.");
             throw;
         }
     }
 
-    public async Task TrySeedAsync()
+    private async Task SeedFirstAdministratorAsync()
     {
-        var administrator = new ApplicationUser { UserName = "Admin", Email = "admin@localhost" };
+        var users = ((IApplicationDbContext)context).Users;
+        if (await users.AnyAsync())
+            return;
 
-        if (_userManager.Users.All(u => u.UserName != administrator.UserName))
+        var userName = configuration[AdminUserNameKey] ?? (environment.IsDevelopment() ? "admin" : null);
+        var password = configuration[AdminPasswordKey] ?? (environment.IsDevelopment() ? "Administrator1!" : null);
+        if (userName is null || password is null)
         {
-            await _userManager.CreateAsync(administrator, "Administrator1!");
+            logger.LogWarning("No user exists and {Key} is not configured: no administrator was created.", AdminUserNameKey);
+            return;
         }
+
+        var administrator = User.Create(userName, "Administrator", null, UserRoles.Administrator);
+        users.Add(administrator);
+        await identityService.CreateCredentialsAsync(administrator.Id, administrator.UserName, password, CancellationToken.None);
+        logger.LogInformation("First administrator {UserName} created.", administrator.UserName);
     }
 }

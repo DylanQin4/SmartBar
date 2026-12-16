@@ -13,6 +13,7 @@ using SmartBar.Domain.Features.Purchasing.Entities;
 using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Settings.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
+using SmartBar.Domain.Features.Users.Entities;
 
 namespace SmartBar.Infrastructure.Data;
 
@@ -37,6 +38,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<AppSettings> AppSettings => Set<AppSettings>();
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    DbSet<User> IApplicationDbContext.Users => Set<User>();
 
     /// <summary>Saves, and updates the stock snapshot of the saved stock movements in the same transaction.</summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)

@@ -6,6 +6,7 @@ using SmartBar.Domain.Features.Purchasing.Entities;
 using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Settings.Entities;
 using SmartBar.Domain.Features.Stock.Entities;
+using SmartBar.Domain.Features.Users.Entities;
 
 namespace SmartBar.Application.Common.Interfaces;
 
@@ -28,6 +29,7 @@ public interface IApplicationDbContext
     DbSet<AppSettings> AppSettings { get; }
     DbSet<CashSession> CashSessions { get; }
     DbSet<CashMovement> CashMovements { get; }
+    DbSet<User> Users { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

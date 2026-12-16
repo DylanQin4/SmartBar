@@ -15,9 +15,10 @@ builder.Services.AddScoped<IUser, CurrentUser>();
 
 var app = builder.Build();
 
+await app.InitialiseDatabaseAsync();
+
 if (app.Environment.IsDevelopment())
 {
-    await app.InitialiseDatabaseAsync();
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
