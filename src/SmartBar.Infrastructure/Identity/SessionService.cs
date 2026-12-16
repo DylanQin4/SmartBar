@@ -49,6 +49,17 @@ public class SessionService(ApplicationDbContext context, TimeProvider timeProvi
     public Task EndAllAsync(Guid userId, Guid? exceptSessionId, CancellationToken cancellationToken)
         => End(context.UserSessions.Where(s => s.UserId == userId && s.Id != exceptSessionId), cancellationToken);
 
+    public async Task<IReadOnlyList<ActiveSession>> ListActiveAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return await (
+                from session in Active(now)
+                join user in ((IApplicationDbContext)context).Users on session.UserId equals user.Id
+                orderby session.LastSeenAt descending
+                select new ActiveSession(session.Id, user.Id, user.UserName, session.CreatedAt, session.LastSeenAt))
+            .ToListAsync(cancellationToken);
+    }
+
     private IQueryable<UserSession> Active(DateTime now)
         => context.UserSessions.Where(s =>
             s.EndedAt == null && s.ExpiresAt > now && s.LastSeenAt > now - SessionToken.IdleTimeout);

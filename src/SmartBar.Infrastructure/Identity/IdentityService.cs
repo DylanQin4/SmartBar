@@ -38,6 +38,20 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
         ThrowIfFailed(await userManager.ChangePasswordAsync(account, currentPassword, newPassword), "CurrentPassword");
     }
 
+    public async Task ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
+    {
+        var account = await FindAsync(userId);
+
+        foreach (var validator in userManager.PasswordValidators)
+            ThrowIfFailed(await validator.ValidateAsync(userManager, account, newPassword), "NewPassword");
+
+        if (await userManager.HasPasswordAsync(account))
+            ThrowIfFailed(await userManager.RemovePasswordAsync(account), "NewPassword");
+        ThrowIfFailed(await userManager.AddPasswordAsync(account, newPassword), "NewPassword");
+        await userManager.SetLockoutEndDateAsync(account, null);
+        await userManager.ResetAccessFailedCountAsync(account);
+    }
+
     private async Task<ApplicationUser> FindAsync(Guid userId)
         => await userManager.FindByIdAsync(userId.ToString())
            ?? throw new SmartBar.Domain.Exceptions.NotFoundException("Credentials", userId);
