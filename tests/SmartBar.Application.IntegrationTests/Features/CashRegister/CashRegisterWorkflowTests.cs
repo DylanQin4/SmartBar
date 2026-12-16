@@ -38,7 +38,7 @@ public class CashRegisterWorkflowTests(PostgresFixture fixture) : IntegrationTes
     private static ICashRegister Register(ApplicationDbContext ctx) => new CashRegisterService(ctx, Clock);
 
     private Task Close(ApplicationDbContext ctx, Guid id, decimal counted)
-        => new CloseCashSessionCommandHandler(ctx, User, Clock)
+        => new CloseCashSessionCommandHandler(ctx, User, Approved(), Clock)
             .Handle(new CloseCashSessionCommand { Id = id, CountedCash = counted }, CancellationToken.None);
 
     [Fact]

@@ -1,6 +1,8 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Common.Security;
 using SmartBar.Application.Features.CashRegister.Services;
 using SmartBar.Application.Features.Settings.Services;
 using SmartBar.Application.Features.Stock.Services;
@@ -55,6 +57,15 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
 
     protected static ICashRegister CashRegisterFor(ApplicationDbContext ctx)
         => new CashRegisterService(ctx, new FixedTimeProvider(DayTimeUtc));
+
+    protected static IApprovalService Approved()
+    {
+        var approval = Substitute.For<IApprovalService>();
+        approval.ApproveAsync(Arg.Any<ApprovalCredentials?>(), Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        return approval;
+    }
+
+    protected IdentityTestScope IdentityScope() => new(Database);
 
     protected static IStockService StockFor(ApplicationDbContext ctx) => new StockService(ctx);
 

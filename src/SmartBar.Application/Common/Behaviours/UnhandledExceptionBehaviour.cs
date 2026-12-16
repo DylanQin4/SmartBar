@@ -14,7 +14,7 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse>(ILogger<TRequest> 
         catch (Exception ex)
         {
             var requestName = typeof(TRequest).Name;
-            logger.LogError(ex, "Unhandled Exception for Request {Name} {@Request}", requestName, request);
+            logger.LogError(ex, "Unhandled Exception for Request {Name} {@Request}", requestName, RequestLog.Loggable(request));
             throw;
         }
     }

@@ -107,7 +107,7 @@ public class OrderPaymentTests(PostgresFixture fixture) : IntegrationTestBase(fi
 
         using var ctx = Database.CreateContext();
         await Assert.ThrowsAsync<BuisnessRuleException>(() =>
-            new RemoveOrderLineCommandHandler(ctx).Handle(new RemoveOrderLineCommand(orderId, lineId), CancellationToken.None));
+            new RemoveOrderLineCommandHandler(ctx, Approved()).Handle(new RemoveOrderLineCommand(orderId, lineId), CancellationToken.None));
     }
 
     [Fact]

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartBar.API.Services;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.Features.Catalog.Products.Commands.DeactivateProduct;
@@ -33,6 +35,7 @@ public class ProductsController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost]
     public async Task<ActionResult<Guid>> Create(CreateProductCommand command, CancellationToken cancellationToken)
     {
@@ -40,6 +43,7 @@ public class ProductsController(ISender sender) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateProductCommand command, CancellationToken cancellationToken)
     {
@@ -50,6 +54,7 @@ public class ProductsController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}/units")]
     public async Task<IActionResult> SetUnits(Guid id, SetProductUnitsCommand command, CancellationToken cancellationToken)
     {
@@ -60,6 +65,7 @@ public class ProductsController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}/deactivate")]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
     {
