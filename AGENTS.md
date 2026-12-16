@@ -32,7 +32,7 @@ dotnet ef migrations add <Name> --project src/SmartBar.Infrastructure --startup-
 dotnet ef database update --project src/SmartBar.Infrastructure --startup-project src/SmartBar.API
 ```
 
-In development, `ApplicationDbContextInitialiser` applies migrations on startup (`MigrateAsync`), then seeds an admin user (`admin@localhost` / `Administrator1!`) and the Administrator role.
+In development, `ApplicationDbContextInitialiser` applies migrations on startup (`MigrateAsync`). In every environment it then creates the first administrator if no user exists (see Authentication).
 
 ## Tests
 
@@ -50,7 +50,7 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 **Layers (dependency flows inward):**
 - **SmartBar.Domain** — Entities, base classes, constants. No dependencies.
 - **SmartBar.Application** — Interfaces, models, validation (FluentValidation), command/query dispatch (custom mediator in `Application/Common/Mediator`). References Domain.
-- **SmartBar.Infrastructure** — EF Core DbContext (inherits IdentityDbContext), identity services, bearer token + refresh token auth, interceptors. References Application + Shared.
+- **SmartBar.Infrastructure** — EF Core DbContext (inherits IdentityDbContext), Identity credentials, opaque server-side sessions, interceptors. References Application + Shared.
 - **SmartBar.API** — ASP.NET Core controllers entry point. References Application + Infrastructure.
 - **SmartBar.Shared** — Shared constants (e.g., connection string keys).
 - **SmartBar.Admin** — Angular 21 + Tailwind CSS. Single web client: POS (cashier screen) + admin. Must be responsive (tablet/phone fallback during power outages).
@@ -68,6 +68,23 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 - **Result pattern**: `Application/Common/Models/Result.cs` for operation outcomes instead of throwing exceptions.
 - **EF Core configurations**: Fluent API in `Infrastructure/Data/Configurations/` using `IEntityTypeConfiguration<T>`, auto-discovered via `ApplyConfigurationsFromAssembly`.
 - **DI registration**: Infrastructure services registered in `Infrastructure/DependencyInjection.cs` via `AddInfrastructureServices()` extension method.
-- **Identity**: ASP.NET Core Identity with custom `ApplicationUser` (FirstName, LastName). Bearer token auth. Roles defined in `Domain/Constants/Roles.cs`.
+- **Identity**: see Authentication and authorization below.
 - **Data access strategy**: Simple, single-use queries go directly through `IApplicationDbContext`. Complex or reusable queries should be isolated in a dedicated Repository. Do NOT create repository interfaces for simple CRUD — that creates unnecessary abstractions. Only create a repository when the query logic is complex or reusable.
 - **English Convention**: always use english
+
+## Authentication and authorization
+
+- **Two user classes**: the domain `User` (`Domain/Features/Users`: user name, names, `UserRoles` flags, `IsActive`) carries everything the business needs. `Infrastructure/Identity/ApplicationUser` (ASP.NET Identity) holds only the credentials, with the **same Id** (`ApplicationUser.Id == User.Id.ToString()`). Identity role tables are not used: roles live on `User.Roles`.
+- **Roles**: `Administrator`, `Cashier`, `StockManager` (no Manager). A cashier has no other role unless they are an administrator; an administrator may also be cashier and/or stock manager (`User.SetRoles`).
+- **Passwords**: Identity `PasswordHasher` V3 (PBKDF2-HMAC-SHA512, random 128-bit salt per password, 220 000 iterations, set in `AddIdentityCredentials`). Lockout: 5 failures → 15 min; failed approvals count too.
+- **Sessions are opaque and server-side**: login returns the cookie `sb_session` (HttpOnly, Secure, SameSite=Strict) holding 32 random bytes; only its SHA-256 hash is stored in `UserSessions`. `SessionAuthenticationHandler` rebuilds the principal from the database on every request, so the cookie carries no claims and deactivation, role changes, password resets and logout take effect immediately. Idle timeout 2 h, absolute lifetime 16 h (`SessionToken`).
+- **Single cashier**: a cashier-only user cannot log in while another cashier-only user has an active session (409); the same cashier may use several devices. Administrators (even with the Cashier role) are never blocked and never block. The check runs under `pg_advisory_xact_lock` in `SessionService.StartAsync` so concurrent logins cannot both pass. An administrator can end a session (`DELETE /api/users/sessions/{id}`).
+- **Authorization**: the fallback policy requires an authenticated user on every endpoint; only `POST /api/auth/login` is anonymous. Role attributes use `API/Services/AuthorizationRoles` (Settings writes and users: Administrator; catalog and purchasing writes: Administrator or StockManager).
+- **Sensitive actions (§17)**: handlers call `IApprovalService.ApproveAsync(ApprovalCredentials?)`. An administrator approves themself; anyone else must send an administrator's user name and password in the request (`Approval`), otherwise 403. Used by closing the till (`CashSession.ClosedApprovedBy`) and removing an order line.
+- **Rate limiting**: policy `authentication` (fixed window per client IP, `RateLimiting:Authentication:PermitLimit`, default 10/min) on login, password changes and endpoints that carry an approval. Behind a reverse proxy, configure forwarded headers first or every request shares the proxy's IP.
+- **First administrator**: created at startup when no user exists. Development: `admin` / `Administrator1!`; other environments: `Bootstrap:Admin:UserName` and `Bootstrap:Admin:Password` (environment variables), otherwise nothing is created.
+- **Tests**: API tests use `ApiFactory` (`WebApplicationFactory<Program>`, environment `Testing`, one PostgreSQL database per test); each `NewDevice()` client has its own cookie jar.
+
+## Code comments
+
+Do not add comments to code unless it is genuinely unclear or needs context that the code cannot express. Put design context in this file instead.
