@@ -1,10 +1,11 @@
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Common.Security;
 
 namespace SmartBar.Application.Features.Sales.Orders.Commands.RemoveOrderLine;
 
-public record RemoveOrderLineCommand(Guid OrderId, Guid LineId) : IRequest;
+public record RemoveOrderLineCommand(Guid OrderId, Guid LineId, ApprovalCredentials? Approval = null) : IRequest;
 
-public class RemoveOrderLineCommandHandler(IApplicationDbContext context)
+public class RemoveOrderLineCommandHandler(IApplicationDbContext context, IApprovalService approval)
     : IRequestHandler<RemoveOrderLineCommand>
 {
     public async Task Handle(RemoveOrderLineCommand request, CancellationToken cancellationToken)
@@ -16,6 +17,7 @@ public class RemoveOrderLineCommandHandler(IApplicationDbContext context)
 
         Guard.Against.NotFound(request.OrderId, order);
 
+        await approval.ApproveAsync(request.Approval, cancellationToken);
         order.RemoveLine(request.LineId);
 
         await context.SaveChangesAsync(cancellationToken);

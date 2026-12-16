@@ -59,7 +59,7 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
 
         using (var ctx = Database.CreateContext())
         {
-            await new RemoveOrderLineCommandHandler(ctx).Handle(
+            await new RemoveOrderLineCommandHandler(ctx, Approved()).Handle(
                 new RemoveOrderLineCommand(orderId, lineId),
                 CancellationToken.None);
         }

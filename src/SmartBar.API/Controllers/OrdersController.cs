@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SmartBar.API.Services;
+using SmartBar.Application.Common.Security;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderLine;
 using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderPayment;
@@ -52,9 +55,10 @@ public class OrdersController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}/lines/{lineId:guid}")]
-    public async Task<IActionResult> RemoveLine(Guid id, Guid lineId, CancellationToken cancellationToken)
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    public async Task<IActionResult> RemoveLine(Guid id, Guid lineId, [FromBody] ApprovalCredentials? approval, CancellationToken cancellationToken)
     {
-        await sender.Send(new RemoveOrderLineCommand(id, lineId), cancellationToken);
+        await sender.Send(new RemoveOrderLineCommand(id, lineId, approval), cancellationToken);
         return NoContent();
     }
 
