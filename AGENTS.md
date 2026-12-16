@@ -89,3 +89,15 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 ## Code comments
 
 Do not add comments to code unless it is genuinely unclear or needs context that the code cannot express. Put design context in this file instead.
+
+## Working conventions
+
+- **Running tests**: `MSBUILDDISABLENODEREUSE=1 dotnet test SmartBar.slnx --disable-build-servers > <file>` then grep `Passed!|Failed!| error ` (the output is large; without these flags the build server can keep the shell hanging).
+- **Model changes**: every entity/configuration change needs its migration, then `dotnet ef migrations has-pending-model-changes ...` must be clean (`MigrateAsync` refuses pending changes, and the test template database is built from the migrations).
+- **Integration tests**: inherit `IntegrationTestBase` (one PostgreSQL database per test, copied from a migrated template; `Database.CreateContext()`, `User`, `Numbers(ctx)`, `Approved()` for a substituted `IApprovalService`, `IdentityScope()` for credentials). Inside it `User` is the `IUser` property: alias the domain entity (`using UserAccount = SmartBar.Domain.Features.Users.Entities.User;`). HTTP tests use `ApiFactory` (`CreateUserAsync`, `LoggedInAsync`, `NewDevice()`).
+- **API contract**: enums are serialized as numbers (no `JsonStringEnumConverter`), e.g. `UserRoles.Cashier = 2`. User names: 3–50 chars `[a-z0-9._-]`, normalized to lower case.
+- **Secrets in requests**: a command carrying a password or `ApprovalCredentials` must implement `ISensitiveRequest` (logged as `[redacted]`); `RequestLogTests` fails otherwise.
+- **Adding a sensitive action (§17)**: add `ApprovalCredentials? Approval` to the command, call `IApprovalService.ApproveAsync` in the handler, mark it `ISensitiveRequest`, put `[EnableRateLimiting(RateLimitPolicies.Authentication)]` on the endpoint. Still to wire: line price change, inventory adjustment, credit write-off.
+- **Cross-module writes**: money goes through `ICashRegister.RecordAsync` (open session required), stock through `IStockService` only, in the caller's transaction (single `SaveChangesAsync`). Serialize check-then-write races with `IExclusiveLock` (`pg_advisory_xact_lock`) or an optimistic `xmin` token, as done for the till and the last administrator.
+- **Git**: branch from `develop` as `features/<module>`; categorized commits (`feat`/`fix`/`refactor`/`chore`/`test`/`docs`, scope = module), each building and passing tests on its own; no `Co-Authored-By` trailer; PR to `develop`. `docs/` and `CLAUDE.md` are git-ignored, `AGENTS.md` is tracked: keep `AGENTS.md` and `CLAUDE.md` in sync.
+- **Next step**: Phase 1 step 4, CustomerCredits (trosa): the invoice is already created when an order closes on credit; to do: FIFO repayment through the till (`CustomerCreditRepayment`, `CustomerCreditAllocation`) and write-off with administrator approval. See `docs/TASKS.md`.
