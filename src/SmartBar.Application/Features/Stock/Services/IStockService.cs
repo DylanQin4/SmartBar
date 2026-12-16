@@ -5,8 +5,8 @@ using SmartBar.Domain.Features.Stock.Enums;
 namespace SmartBar.Application.Features.Stock.Services;
 
 /// <summary>
-/// Single writer of stock: records a movement and updates the product's stock snapshot.
-/// The caller saves, in its own transaction.
+/// Single writer of stock: records a movement. Saving it also updates the product's stock snapshot
+/// (StockItem), in the caller's transaction.
 /// </summary>
 public interface IStockService
 {

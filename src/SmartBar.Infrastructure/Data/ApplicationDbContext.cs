@@ -38,6 +38,34 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
 
+    /// <summary>Saves, and updates the stock snapshot of the saved stock movements in the same transaction.</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var stockDeltas = StockSnapshot.PendingDeltas(this);
+        if (stockDeltas.Count == 0)
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        await using var ownTransaction = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var result = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await StockSnapshot.ApplyAsync(this, stockDeltas, cancellationToken);
+
+        if (ownTransaction is not null)
+            await ownTransaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        if (StockSnapshot.PendingDeltas(this).Count > 0)
+            throw new InvalidOperationException("Stock movements must be saved with SaveChangesAsync.");
+
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         base.ConfigureConventions(configurationBuilder);
