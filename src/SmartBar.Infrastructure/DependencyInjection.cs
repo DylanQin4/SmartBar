@@ -3,6 +3,8 @@ using SmartBar.Infrastructure.Data;
 using SmartBar.Infrastructure.Data.Sequences;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -32,6 +34,14 @@ public static class DependencyInjection
         builder.Services.AddScoped<INumberSequence, DatabaseNumberSequence>();
 
         builder.Services.AddIdentityCredentials();
+        builder.Services.AddScoped<ISessionService, SessionService>();
+
+        builder.Services
+            .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
+
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddHttpContextAccessor();

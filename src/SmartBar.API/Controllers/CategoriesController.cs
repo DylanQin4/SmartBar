@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartBar.API.Services;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Catalog.Categories.Commands.CreateCategory;
 using SmartBar.Application.Features.Catalog.Categories.Commands.DeleteCategory;
@@ -26,6 +28,7 @@ public class CategoriesController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost]
     public async Task<ActionResult<Guid>> Create(CreateCategoryCommand command, CancellationToken cancellationToken)
     {
@@ -33,6 +36,7 @@ public class CategoriesController(ISender sender) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateCategoryCommand command, CancellationToken cancellationToken)
     {
@@ -43,6 +47,7 @@ public class CategoriesController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {

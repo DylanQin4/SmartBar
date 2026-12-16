@@ -39,6 +39,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     DbSet<User> IApplicationDbContext.Users => Set<User>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     /// <summary>Saves, and updates the stock snapshot of the saved stock movements in the same transaction.</summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
