@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartBar.API.Services;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.CreateSupplier;
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.DeactivateSupplier;
@@ -28,6 +30,7 @@ public class SuppliersController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost]
     public async Task<ActionResult<Guid>> Create(CreateSupplierCommand command, CancellationToken cancellationToken)
     {
@@ -35,6 +38,7 @@ public class SuppliersController(ISender sender) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateSupplierCommand command, CancellationToken cancellationToken)
     {
@@ -45,6 +49,7 @@ public class SuppliersController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}/deactivate")]
     public async Task<IActionResult> Deactivate(Guid id, CancellationToken cancellationToken)
     {

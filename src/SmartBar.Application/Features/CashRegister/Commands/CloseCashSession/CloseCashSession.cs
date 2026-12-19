@@ -1,15 +1,18 @@
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Common.Security;
 using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.Application.Features.CashRegister.Commands.CloseCashSession;
 
-public record CloseCashSessionCommand : IRequest
+public record CloseCashSessionCommand : IRequest, ISensitiveRequest
 {
     public Guid Id { get; init; }
 
     /// <summary>Cash actually counted in the till.</summary>
     public decimal CountedCash { get; init; }
+
+    public ApprovalCredentials? Approval { get; init; }
 }
 
 public class CloseCashSessionCommandValidator : AbstractValidator<CloseCashSessionCommand>
@@ -21,8 +24,7 @@ public class CloseCashSessionCommandValidator : AbstractValidator<CloseCashSessi
     }
 }
 
-// TODO: sensitive action (BUISNESS_RULES §17): require a manager's validation once auth is wired.
-public class CloseCashSessionCommandHandler(IApplicationDbContext context, IUser user, TimeProvider timeProvider)
+public class CloseCashSessionCommandHandler(IApplicationDbContext context, IUser user, IApprovalService approval, TimeProvider timeProvider)
     : IRequestHandler<CloseCashSessionCommand>
 {
     public async Task Handle(CloseCashSessionCommand request, CancellationToken cancellationToken)
@@ -37,7 +39,8 @@ public class CloseCashSessionCommandHandler(IApplicationDbContext context, IUser
         if (openOrders > 0)
             throw new BuisnessRuleException($"{openOrders} order(s) are still open. Close them before closing the till.");
 
-        session.Close(request.CountedCash, user.Id, timeProvider.GetUtcNow().UtcDateTime);
+        var approverId = await approval.ApproveAsync(request.Approval, cancellationToken);
+        session.Close(request.CountedCash, user.Id, timeProvider.GetUtcNow().UtcDateTime, approverId.ToString());
 
         await context.SaveChangesAsync(cancellationToken);
     }

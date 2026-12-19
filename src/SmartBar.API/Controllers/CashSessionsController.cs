@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SmartBar.API.Services;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.CashRegister.Commands.AddCashTransfer;
 using SmartBar.Application.Features.CashRegister.Commands.CloseCashSession;
@@ -39,6 +41,7 @@ public class CashSessionsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{id:guid}/close")]
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
     public async Task<IActionResult> Close(Guid id, CloseCashSessionCommand command, CancellationToken cancellationToken)
     {
         if (id != command.Id)

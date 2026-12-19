@@ -69,7 +69,7 @@ public class SalesDayWorkflowTests(PostgresFixture fixture) : IntegrationTestBas
         // The till cannot close while an order is open (§1.7).
         using (var ctx = Database.CreateContext())
         {
-            await Assert.ThrowsAsync<BuisnessRuleException>(() => new CloseCashSessionCommandHandler(ctx, User, Clock)
+            await Assert.ThrowsAsync<BuisnessRuleException>(() => new CloseCashSessionCommandHandler(ctx, User, Approved(), Clock)
                 .Handle(new CloseCashSessionCommand { Id = sessionId, CountedCash = 27_000 }, CancellationToken.None));
         }
 
@@ -83,7 +83,7 @@ public class SalesDayWorkflowTests(PostgresFixture fixture) : IntegrationTestBas
 
         using (var ctx = Database.CreateContext())
         {
-            await new CloseCashSessionCommandHandler(ctx, User, Clock)
+            await new CloseCashSessionCommandHandler(ctx, User, Approved(), Clock)
                 .Handle(new CloseCashSessionCommand { Id = sessionId, CountedCash = 26_500 }, CancellationToken.None);
         }
 

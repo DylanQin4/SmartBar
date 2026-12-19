@@ -18,6 +18,7 @@ public class CashSessionConfiguration : IEntityTypeConfiguration<CashSession>
         // Maps to the xmin system column: a stale session (closed or changed meanwhile) cannot be saved.
         builder.Property(s => s.Version).IsRowVersion();
         builder.Property(s => s.ClosedBy).HasMaxLength(450);
+        builder.Property(s => s.ClosedApprovedBy).HasMaxLength(450);
 
         // At most one open session, enforced by the database even for concurrent requests.
         builder.HasIndex(s => s.Status)

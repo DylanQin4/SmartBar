@@ -32,7 +32,7 @@ dotnet ef migrations add <Name> --project src/SmartBar.Infrastructure --startup-
 dotnet ef database update --project src/SmartBar.Infrastructure --startup-project src/SmartBar.API
 ```
 
-In development, `ApplicationDbContextInitialiser` applies migrations on startup (`MigrateAsync`), then seeds an admin user (`admin@localhost` / `Administrator1!`) and the Administrator role.
+In development, `ApplicationDbContextInitialiser` applies migrations on startup (`MigrateAsync`). In every environment it then creates the first administrator if no user exists (see Authentication).
 
 ## Tests
 
@@ -50,7 +50,7 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 **Layers (dependency flows inward):**
 - **SmartBar.Domain** — Entities, base classes, constants. No dependencies.
 - **SmartBar.Application** — Interfaces, models, validation (FluentValidation), command/query dispatch (custom mediator in `Application/Common/Mediator`). References Domain.
-- **SmartBar.Infrastructure** — EF Core DbContext (inherits IdentityDbContext), identity services, bearer token + refresh token auth, interceptors. References Application + Shared.
+- **SmartBar.Infrastructure** — EF Core DbContext (inherits IdentityDbContext), Identity credentials, opaque server-side sessions, interceptors. References Application + Shared.
 - **SmartBar.API** — ASP.NET Core controllers entry point. References Application + Infrastructure.
 - **SmartBar.Shared** — Shared constants (e.g., connection string keys).
 - **SmartBar.Admin** — Angular 21 + Tailwind CSS. Single web client: POS (cashier screen) + admin. Must be responsive (tablet/phone fallback during power outages).
@@ -68,6 +68,36 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 - **Result pattern**: `Application/Common/Models/Result.cs` for operation outcomes instead of throwing exceptions.
 - **EF Core configurations**: Fluent API in `Infrastructure/Data/Configurations/` using `IEntityTypeConfiguration<T>`, auto-discovered via `ApplyConfigurationsFromAssembly`.
 - **DI registration**: Infrastructure services registered in `Infrastructure/DependencyInjection.cs` via `AddInfrastructureServices()` extension method.
-- **Identity**: ASP.NET Core Identity with custom `ApplicationUser` (FirstName, LastName). Bearer token auth. Roles defined in `Domain/Constants/Roles.cs`.
+- **Identity**: see Authentication and authorization below.
 - **Data access strategy**: Simple, single-use queries go directly through `IApplicationDbContext`. Complex or reusable queries should be isolated in a dedicated Repository. Do NOT create repository interfaces for simple CRUD — that creates unnecessary abstractions. Only create a repository when the query logic is complex or reusable.
 - **English Convention**: always use english
+
+## Authentication and authorization
+
+- **Two user classes**: the domain `User` (`Domain/Features/Users`: user name, names, `UserRoles` flags, `IsActive`) carries everything the business needs. `Infrastructure/Identity/ApplicationUser` (ASP.NET Identity) holds only the credentials, with the **same Id** (`ApplicationUser.Id == User.Id.ToString()`). Identity role tables are not used: roles live on `User.Roles`.
+- **Roles**: `Administrator`, `Cashier`, `StockManager` (no Manager). A cashier has no other role unless they are an administrator; an administrator may also be cashier and/or stock manager (`User.SetRoles`).
+- **Passwords**: Identity `PasswordHasher` V3 (PBKDF2-HMAC-SHA512, random 128-bit salt per password, 220 000 iterations, set in `AddIdentityCredentials`). Lockout: 20 failures → 5 min (`LockoutPolicy`; tolerant on purpose because Cloudflare filters login attempts upstream, so an attacker can hardly lock an account); failed approvals and wrong current passwords on a password change count too. Unknown or inactive users still go through a dummy hash (`SimulatePasswordCheckAsync`) so response time does not reveal user names.
+- **Sessions are opaque and server-side**: login returns the cookie `sb_session` (HttpOnly, Secure, SameSite=Strict) holding 32 random bytes; only its SHA-256 hash is stored in `UserSessions`. `SessionAuthenticationHandler` rebuilds the principal from the database on every request, so the cookie carries no claims and deactivation, role changes, password resets and logout take effect immediately. Idle timeout 3 h, absolute lifetime 18 h (`SessionToken`). Rows are never deleted on logout or expiry (only `EndedAt` is set, and every check filters on it); `SessionCleanupService` (a `BackgroundService`, at startup then daily) deletes sessions expired more than 30 days ago.
+- **Single cashier**: a cashier-only user cannot log in while another cashier-only user has an active session (409); the same cashier may use several devices. Administrators (even with the Cashier role) are never blocked and never block. The check runs under `pg_advisory_xact_lock` in `SessionService.StartAsync` so concurrent logins cannot both pass. An administrator can end a session (`DELETE /api/users/sessions/{id}`).
+- **Authorization**: the fallback policy requires an authenticated user on every endpoint; only `POST /api/auth/login` is anonymous. Role attributes use `API/Services/AuthorizationRoles` (Settings writes and users: Administrator; catalog and purchasing writes: Administrator or StockManager).
+- **Last administrator**: deactivating a user or removing the Administrator role runs under `IExclusiveLock` (`ExclusiveLockKey.Administrators`, a `pg_advisory_xact_lock` held until commit), so two administrators cannot remove each other at the same time.
+- **Sensitive actions (§17)**: handlers call `IApprovalService.ApproveAsync(ApprovalCredentials?)`. An administrator approves themself; anyone else must send an administrator's user name and password in the request (`Approval`), otherwise 403. Used by closing the till (`CashSession.ClosedApprovedBy`) and removing an order line.
+- **Rate limiting**: policy `authentication` (fixed window per client IP, `RateLimiting:Authentication:PermitLimit`, default 10/min) on login, password changes and endpoints that carry an approval. Production sits behind a Cloudflare Tunnel: set `ReverseProxy:Enabled` and `ReverseProxy:TrustedNetworks` (the Docker subnet of `cloudflared`) so the client IP comes from `CF-Connecting-IP` (`API/Services/ReverseProxy.cs`, `UseForwardedHeaders` first in the pipeline); the header is ignored from any other address. Setup steps: `docs/CLOUDFLARE.md`.
+- **First administrator**: created at startup when no user exists. Development: `admin` / `Administrator1!`; other environments: `Bootstrap:Admin:UserName` and `Bootstrap:Admin:Password` (environment variables), otherwise nothing is created. Outside Development, migrations are not applied at startup: if the database is unreachable or not migrated, the seeding retries 6 times every 5 s, logs an error and the API starts anyway.
+- **Tests**: API tests use `ApiFactory` (`WebApplicationFactory<Program>`, environment `Testing`, one PostgreSQL database per test); each `NewDevice()` client has its own cookie jar.
+
+## Code comments
+
+Do not add comments to code unless it is genuinely unclear or needs context that the code cannot express. Put design context in this file instead.
+
+## Working conventions
+
+- **Running tests**: `MSBUILDDISABLENODEREUSE=1 dotnet test SmartBar.slnx --disable-build-servers > <file>` then grep `Passed!|Failed!| error ` (the output is large; without these flags the build server can keep the shell hanging).
+- **Model changes**: every entity/configuration change needs its migration, then `dotnet ef migrations has-pending-model-changes ...` must be clean (`MigrateAsync` refuses pending changes, and the test template database is built from the migrations).
+- **Integration tests**: inherit `IntegrationTestBase` (one PostgreSQL database per test, copied from a migrated template; `Database.CreateContext()`, `User`, `Numbers(ctx)`, `Approved()` for a substituted `IApprovalService`, `IdentityScope()` for credentials). Inside it `User` is the `IUser` property: alias the domain entity (`using UserAccount = SmartBar.Domain.Features.Users.Entities.User;`). HTTP tests use `ApiFactory` (`CreateUserAsync`, `LoggedInAsync`, `NewDevice()`).
+- **API contract**: enums are serialized as numbers (no `JsonStringEnumConverter`), e.g. `UserRoles.Cashier = 2`. User names: 3–50 chars `[a-z0-9._-]`, normalized to lower case.
+- **Secrets in requests**: a command carrying a password or `ApprovalCredentials` must implement `ISensitiveRequest` (logged as `[redacted]`); `RequestLogTests` fails otherwise.
+- **Adding a sensitive action (§17)**: add `ApprovalCredentials? Approval` to the command, call `IApprovalService.ApproveAsync` in the handler, mark it `ISensitiveRequest`, put `[EnableRateLimiting(RateLimitPolicies.Authentication)]` on the endpoint. Still to wire: line price change, inventory adjustment, credit write-off.
+- **Cross-module writes**: money goes through `ICashRegister.RecordAsync` (open session required), stock through `IStockService` only, in the caller's transaction (single `SaveChangesAsync`). Serialize check-then-write races with `IExclusiveLock` (`pg_advisory_xact_lock`) or an optimistic `xmin` token, as done for the till and the last administrator.
+- **Git**: branch from `develop` as `features/<module>`; categorized commits (`feat`/`fix`/`refactor`/`chore`/`test`/`docs`, scope = module), each building and passing tests on its own; no `Co-Authored-By` trailer; PR to `develop`. `docs/` and `CLAUDE.md` are git-ignored, `AGENTS.md` is tracked: keep `AGENTS.md` and `CLAUDE.md` in sync.
+- **Next step**: Phase 1 step 4, CustomerCredits (trosa): the invoice is already created when an order closes on credit; to do: FIFO repayment through the till (`CustomerCreditRepayment`, `CustomerCreditAllocation`) and write-off with administrator approval. See `docs/TASKS.md`.

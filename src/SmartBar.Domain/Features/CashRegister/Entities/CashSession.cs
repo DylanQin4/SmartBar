@@ -19,6 +19,7 @@ public class CashSession : AggregateRoot
 
     public DateTime? ClosedAt { get; private set; }
     public string? ClosedBy { get; private set; }
+    public string? ClosedApprovedBy { get; private set; }
 
     /// <summary>Theoretical cash at closing (frozen when the session closes).</summary>
     public decimal? ExpectedCash { get; private set; }
@@ -95,7 +96,7 @@ public class CashSession : AggregateRoot
     /// <summary>Opening float + cash in − cash out. Mobile Money is tracked apart and never counted.</summary>
     public decimal ExpectedCashNow() => OpeningFloat + CashIn - CashOut;
 
-    public void Close(decimal countedCash, string? closedBy, DateTime closedAt)
+    public void Close(decimal countedCash, string? closedBy, DateTime closedAt, string? approvedBy = null)
     {
         EnsureOpen();
         Guard.AgainstNegative(countedCash, nameof(countedCash));
@@ -104,6 +105,7 @@ public class CashSession : AggregateRoot
         CountedCash = countedCash;
         Variance = countedCash - ExpectedCash;
         ClosedBy = closedBy;
+        ClosedApprovedBy = approvedBy;
         ClosedAt = closedAt;
         Status = CashSessionStatus.Closed;
     }

@@ -1,81 +1,89 @@
-using SmartBar.Application.Common.Interfaces;
-using SmartBar.Application.Common.Models;
-using Microsoft.AspNetCore.Authorization;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+using SmartBar.Application.Common.Interfaces;
 
 namespace SmartBar.Infrastructure.Identity;
 
-public class IdentityService : IIdentityService
+public class IdentityService(UserManager<ApplicationUser> userManager) : IIdentityService
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly IUserClaimsPrincipalFactory<ApplicationUser> _userClaimsPrincipalFactory;
-    private readonly IAuthorizationService _authorizationService;
+    private static string? _dummyHash;
 
-    public IdentityService(
-        UserManager<ApplicationUser> userManager,
-        IUserClaimsPrincipalFactory<ApplicationUser> userClaimsPrincipalFactory,
-        IAuthorizationService authorizationService)
+    public async Task CreateCredentialsAsync(Guid userId, string userName, string password, CancellationToken cancellationToken)
     {
-        _userManager = userManager;
-        _userClaimsPrincipalFactory = userClaimsPrincipalFactory;
-        _authorizationService = authorizationService;
+        var account = new ApplicationUser { Id = userId.ToString(), UserName = userName };
+        ThrowIfFailed(await userManager.CreateAsync(account, password), "Password");
     }
 
-    public async Task<string?> GetUserNameAsync(string userId)
+    public async Task<PasswordCheck> CheckPasswordAsync(Guid userId, string password, CancellationToken cancellationToken)
     {
-        var user = await _userManager.FindByIdAsync(userId);
-
-        return user?.UserName;
-    }
-
-    public async Task<(Result Result, string UserId)> CreateUserAsync(string userName, string password)
-    {
-        var user = new ApplicationUser
+        var account = await userManager.FindByIdAsync(userId.ToString());
+        if (account is null)
         {
-            UserName = userName,
-            Email = userName,
-        };
-
-        var result = await _userManager.CreateAsync(user, password);
-
-        return (result.ToApplicationResult(), user.Id);
-    }
-
-    public async Task<bool> IsInRoleAsync(string userId, string role)
-    {
-        var user = await _userManager.FindByIdAsync(userId);
-
-        return user != null && await _userManager.IsInRoleAsync(user, role);
-    }
-
-    public async Task<bool> AuthorizeAsync(string userId, string policyName)
-    {
-        var user = await _userManager.FindByIdAsync(userId);
-
-        if (user == null)
-        {
-            return false;
+            await SimulatePasswordCheckAsync(password, cancellationToken);
+            return PasswordCheck.Failed;
         }
 
-        var principal = await _userClaimsPrincipalFactory.CreateAsync(user);
+        if (await userManager.IsLockedOutAsync(account))
+        {
+            await SimulatePasswordCheckAsync(password, cancellationToken);
+            return PasswordCheck.LockedOut;
+        }
 
-        var result = await _authorizationService.AuthorizeAsync(principal, policyName);
+        if (await userManager.CheckPasswordAsync(account, password))
+        {
+            await userManager.ResetAccessFailedCountAsync(account);
+            return PasswordCheck.Success;
+        }
 
-        return result.Succeeded;
+        await userManager.AccessFailedAsync(account);
+        return await userManager.IsLockedOutAsync(account) ? PasswordCheck.LockedOut : PasswordCheck.Failed;
     }
 
-    public async Task<Result> DeleteUserAsync(string userId)
+    public Task SimulatePasswordCheckAsync(string password, CancellationToken cancellationToken)
     {
-        var user = await _userManager.FindByIdAsync(userId);
-
-        return user != null ? await DeleteUserAsync(user) : Result.Success();
+        var dummy = new ApplicationUser();
+        var dummyHash = _dummyHash ??= userManager.PasswordHasher.HashPassword(dummy, Guid.NewGuid().ToString());
+        userManager.PasswordHasher.VerifyHashedPassword(dummy, dummyHash, password);
+        return Task.CompletedTask;
     }
 
-    public async Task<Result> DeleteUserAsync(ApplicationUser user)
+    public async Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)
     {
-        var result = await _userManager.DeleteAsync(user);
+        var check = await CheckPasswordAsync(userId, currentPassword, cancellationToken);
+        if (check != PasswordCheck.Success)
+            throw new ValidationException([new ValidationFailure("CurrentPassword", check == PasswordCheck.LockedOut
+                ? "Too many failed attempts: the account is temporarily locked."
+                : "Incorrect password.")]);
 
-        return result.ToApplicationResult();
+        await ReplacePasswordAsync(await FindAsync(userId), newPassword);
+    }
+
+    public async Task ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
+    {
+        var account = await FindAsync(userId);
+        await ReplacePasswordAsync(account, newPassword);
+        await userManager.SetLockoutEndDateAsync(account, null);
+        await userManager.ResetAccessFailedCountAsync(account);
+    }
+
+    private async Task ReplacePasswordAsync(ApplicationUser account, string newPassword)
+    {
+        foreach (var validator in userManager.PasswordValidators)
+            ThrowIfFailed(await validator.ValidateAsync(userManager, account, newPassword), "NewPassword");
+
+        if (await userManager.HasPasswordAsync(account))
+            ThrowIfFailed(await userManager.RemovePasswordAsync(account), "NewPassword");
+        ThrowIfFailed(await userManager.AddPasswordAsync(account, newPassword), "NewPassword");
+    }
+
+    private async Task<ApplicationUser> FindAsync(Guid userId)
+        => await userManager.FindByIdAsync(userId.ToString())
+           ?? throw new SmartBar.Domain.Exceptions.NotFoundException("Credentials", userId);
+
+    private static void ThrowIfFailed(IdentityResult result, string property)
+    {
+        if (!result.Succeeded)
+            throw new ValidationException(result.Errors.Select(e => new ValidationFailure(property, e.Description)));
     }
 }

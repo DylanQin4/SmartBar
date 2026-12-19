@@ -17,6 +17,7 @@ public record CashSessionDto(
     decimal ExpectedCash,
     DateTime? ClosedAt,
     string? ClosedBy,
+    string? ClosedApprovedBy,
     decimal? CountedCash,
     decimal? Variance);
 
@@ -38,7 +39,7 @@ public static class CashSessionMapper
         s.Id, s.Status, s.OpenedAt, s.OpenedBy, s.OpeningFloat,
         s.CashIn, s.CashOut, s.MobileMoneyIn, s.MobileMoneyOut,
         s.ExpectedCash ?? s.ExpectedCashNow(),
-        s.ClosedAt, s.ClosedBy, s.CountedCash, s.Variance);
+        s.ClosedAt, s.ClosedBy, s.ClosedApprovedBy, s.CountedCash, s.Variance);
 
     public static CashSessionDetailDto ToDetailDto(this CashSession s) => new(
         s.ToDto(),

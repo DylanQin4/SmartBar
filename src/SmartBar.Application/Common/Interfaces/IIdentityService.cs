@@ -1,16 +1,21 @@
-﻿using SmartBar.Application.Common.Models;
-
 namespace SmartBar.Application.Common.Interfaces;
+
+public enum PasswordCheck
+{
+    Success,
+    Failed,
+    LockedOut
+}
 
 public interface IIdentityService
 {
-    Task<string?> GetUserNameAsync(string userId);
+    Task CreateCredentialsAsync(Guid userId, string userName, string password, CancellationToken cancellationToken);
 
-    Task<bool> IsInRoleAsync(string userId, string role);
+    Task<PasswordCheck> CheckPasswordAsync(Guid userId, string password, CancellationToken cancellationToken);
 
-    Task<bool> AuthorizeAsync(string userId, string policyName);
+    Task SimulatePasswordCheckAsync(string password, CancellationToken cancellationToken);
 
-    Task<(Result Result, string UserId)> CreateUserAsync(string userName, string password);
+    Task ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken);
 
-    Task<Result> DeleteUserAsync(string userId);
+    Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken);
 }

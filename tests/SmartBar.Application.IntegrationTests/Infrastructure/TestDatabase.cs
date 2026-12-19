@@ -8,6 +8,8 @@ public sealed class TestDatabase(PostgresFixture fixture, string name) : IAsyncD
 {
     private readonly string _connectionString = fixture.ConnectionStringFor(name);
 
+    public string ConnectionString => _connectionString;
+
     public ApplicationDbContext CreateContext() => PostgresFixture.CreateContext(_connectionString);
 
     public IApplicationDbContext CreateDbContext() => CreateContext();
