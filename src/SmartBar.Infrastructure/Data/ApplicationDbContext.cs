@@ -41,8 +41,23 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     DbSet<User> IApplicationDbContext.Users => Set<User>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
-    /// <summary>Saves, and updates the stock snapshot of the saved stock movements in the same transaction.</summary>
+    /// <summary>
+    /// Saves in one transaction, with the stock snapshot of the saved stock movements.
+    /// Unique and foreign key violations become a <see cref="Domain.Exceptions.ConflictException"/>.
+    /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await SaveWithStockSnapshotAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.Translate(exception, Model) is { } conflict)
+        {
+            throw conflict;
+        }
+    }
+
+    private async Task<int> SaveWithStockSnapshotAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
     {
         var stockDeltas = StockSnapshot.PendingDeltas(this);
         if (stockDeltas.Count == 0)
@@ -66,7 +81,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
         if (StockSnapshot.PendingDeltas(this).Count > 0)
             throw new InvalidOperationException("Stock movements must be saved with SaveChangesAsync.");
 
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException exception) when (DatabaseErrors.Translate(exception, Model) is { } conflict)
+        {
+            throw conflict;
+        }
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

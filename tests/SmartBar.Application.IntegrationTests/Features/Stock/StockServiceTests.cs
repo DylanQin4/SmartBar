@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartBar.Application.IntegrationTests.Infrastructure;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Sales.Entities;
 using SmartBar.Domain.Features.Stock.Enums;
 
@@ -101,7 +102,7 @@ public class StockServiceTests(PostgresFixture fixture) : IntegrationTestBase(fi
         await StockFor(ctx).RecordAsync(productId, 1, StockDirection.Out, StockMovementType.Sale, null, null, null, null, CancellationToken.None);
         ctx.Orders.Add(Order.Create("CMD-00001", "Table 2")); // duplicate number: the whole save fails
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
+        await Assert.ThrowsAsync<ConflictException>(() => ctx.SaveChangesAsync());
 
         using var verify = Database.CreateContext();
         Assert.False(await verify.StockItems.AnyAsync(s => s.ProductId == productId));

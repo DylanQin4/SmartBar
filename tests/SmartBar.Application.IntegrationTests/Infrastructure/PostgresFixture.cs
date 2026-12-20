@@ -1,3 +1,4 @@
+﻿using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SmartBar.Infrastructure.Data;
@@ -55,8 +56,11 @@ public sealed class PostgresFixture : IAsyncLifetime
     public string ConnectionStringFor(string database)
         => new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = database }.ConnectionString;
 
-    public static ApplicationDbContext CreateContext(string connectionString)
-        => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connectionString).Options);
+    public static ApplicationDbContext CreateContext(string connectionString, params IInterceptor[] interceptors)
+        => new(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(connectionString)
+            .AddInterceptors(interceptors)
+            .Options);
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 

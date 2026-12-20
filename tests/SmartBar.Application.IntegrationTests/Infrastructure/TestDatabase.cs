@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Infrastructure.Data;
 
@@ -10,7 +11,8 @@ public sealed class TestDatabase(PostgresFixture fixture, string name) : IAsyncD
 
     public string ConnectionString => _connectionString;
 
-    public ApplicationDbContext CreateContext() => PostgresFixture.CreateContext(_connectionString);
+    public ApplicationDbContext CreateContext(params IInterceptor[] interceptors)
+        => PostgresFixture.CreateContext(_connectionString, interceptors);
 
     public IApplicationDbContext CreateDbContext() => CreateContext();
 
