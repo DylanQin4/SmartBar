@@ -43,10 +43,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
 
     /// <summary>
     /// Saves in one transaction, with the stock snapshot of the saved stock movements.
+    /// The owner of a changed owned entity is saved as modified (<see cref="OwnedEntities"/>).
     /// Unique and foreign key violations become a <see cref="Domain.Exceptions.ConflictException"/>.
     /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        OwnedEntities.MarkOwnersModified(ChangeTracker);
+
         try
         {
             return await SaveWithStockSnapshotAsync(acceptAllChangesOnSuccess, cancellationToken);
@@ -80,6 +83,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     {
         if (StockSnapshot.PendingDeltas(this).Count > 0)
             throw new InvalidOperationException("Stock movements must be saved with SaveChangesAsync.");
+
+        OwnedEntities.MarkOwnersModified(ChangeTracker);
 
         try
         {
