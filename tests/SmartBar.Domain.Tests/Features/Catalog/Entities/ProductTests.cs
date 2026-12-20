@@ -239,4 +239,26 @@ public class ProductTests
         product.Activate();
         Assert.True(product.IsActive);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_BlankBarcode_IsStoredAsNone(string? barcode)
+    {
+        var product = Product.Create("PRD-0003", "Savon", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece,
+            new Money(1000), null, 0, barcode);
+
+        Assert.Null(product.Barcode);
+    }
+
+    [Fact]
+    public void Create_TrimsNameAndBarcode()
+    {
+        var product = Product.Create("PRD-0003", "  Savon ", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece,
+            new Money(1000), null, 0, " 5901234123457 ");
+
+        Assert.Equal("Savon", product.Name);
+        Assert.Equal("5901234123457", product.Barcode);
+    }
 }

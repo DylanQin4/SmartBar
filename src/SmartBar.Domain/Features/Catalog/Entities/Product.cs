@@ -135,7 +135,7 @@ public class Product : AggregateRoot
         SellingPrice = sellingPrice;
         NightPrice = nightPrice;
         LowStockThreshold = lowStockThreshold;
-        Barcode = barcode;
+        Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
         BottleVolumeMl = bottleVolumeMl;
         PourBottlePrice = pourBottlePrice;
     }
