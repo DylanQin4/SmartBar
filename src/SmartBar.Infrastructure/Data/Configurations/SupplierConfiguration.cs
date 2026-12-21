@@ -13,6 +13,8 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.HasIndex(s => s.Name).IsUnique();
+
         builder.Property(s => s.Phone)
             .HasMaxLength(50);
 

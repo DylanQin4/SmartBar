@@ -18,6 +18,7 @@ public class PurchaseOrder : AggregateRoot
     public Money RemainingAmount { get; private set; } = Money.Zero();
     public PurchaseStatus Status { get; private set; }
     public DateTime PurchaseDate { get; private set; }
+    public uint Version { get; private set; }
 
     public IReadOnlyList<PurchaseLine> Lines => _lines.AsReadOnly();
     public IReadOnlyList<SupplierPayment> Payments => _payments.AsReadOnly();
