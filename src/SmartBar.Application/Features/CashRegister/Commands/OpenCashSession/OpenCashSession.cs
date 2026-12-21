@@ -36,10 +36,9 @@ public class OpenCashSessionCommandHandler(IApplicationDbContext context, IUser 
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (ConflictException)
         {
             // Two openings at the same time: the unique index on open sessions rejected this one.
-            // Any other failure is rethrown unchanged.
             if (await AnotherSessionIsOpenAsync())
                 throw new ConflictException(AlreadyOpen);
             throw;

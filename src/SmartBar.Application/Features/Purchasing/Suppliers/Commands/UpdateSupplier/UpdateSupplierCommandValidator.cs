@@ -11,6 +11,7 @@ public class UpdateSupplierCommandValidator : AbstractValidator<UpdateSupplierCo
         _context = context;
 
         RuleFor(x => x.Name)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(200)
             .MustAsync(BeUniqueName)
@@ -24,6 +25,6 @@ public class UpdateSupplierCommandValidator : AbstractValidator<UpdateSupplierCo
     {
         return !await _context.Suppliers
             .Where(s => s.Id != model.Id)
-            .AnyAsync(s => s.Name == name, cancellationToken);
+            .AnyAsync(s => s.Name == name.Trim(), cancellationToken);
     }
 }

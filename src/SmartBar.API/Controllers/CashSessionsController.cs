@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SmartBar.API.Services;
@@ -14,6 +15,7 @@ namespace SmartBar.API.Controllers;
 
 [ApiController]
 [Route("api/cash-sessions")]
+[Authorize(Roles = AuthorizationRoles.Cashiers)]
 public class CashSessionsController(ISender sender) : ControllerBase
 {
     [HttpGet]

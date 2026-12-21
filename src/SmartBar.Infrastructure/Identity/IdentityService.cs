@@ -2,6 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Identity;
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Domain.Exceptions;
 
 namespace SmartBar.Infrastructure.Identity;
 
@@ -48,33 +49,26 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
         return Task.CompletedTask;
     }
 
-    public async Task ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken)
-    {
-        var check = await CheckPasswordAsync(userId, currentPassword, cancellationToken);
-        if (check != PasswordCheck.Success)
-            throw new ValidationException([new ValidationFailure("CurrentPassword", check == PasswordCheck.LockedOut
-                ? "Too many failed attempts: the account is temporarily locked."
-                : "Incorrect password.")]);
-
-        await ReplacePasswordAsync(await FindAsync(userId), newPassword);
-    }
+    public async Task SetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
+        => await ReplacePasswordAsync(await FindAsync(userId), newPassword, unlock: false);
 
     public async Task ResetPasswordAsync(Guid userId, string newPassword, CancellationToken cancellationToken)
-    {
-        var account = await FindAsync(userId);
-        await ReplacePasswordAsync(account, newPassword);
-        await userManager.SetLockoutEndDateAsync(account, null);
-        await userManager.ResetAccessFailedCountAsync(account);
-    }
+        => await ReplacePasswordAsync(await FindAsync(userId), newPassword, unlock: true);
 
-    private async Task ReplacePasswordAsync(ApplicationUser account, string newPassword)
+    /// <summary>One update of the account row: the password is never removed before the new one is saved.</summary>
+    private async Task ReplacePasswordAsync(ApplicationUser account, string newPassword, bool unlock)
     {
         foreach (var validator in userManager.PasswordValidators)
             ThrowIfFailed(await validator.ValidateAsync(userManager, account, newPassword), "NewPassword");
 
-        if (await userManager.HasPasswordAsync(account))
-            ThrowIfFailed(await userManager.RemovePasswordAsync(account), "NewPassword");
-        ThrowIfFailed(await userManager.AddPasswordAsync(account, newPassword), "NewPassword");
+        account.PasswordHash = userManager.PasswordHasher.HashPassword(account, newPassword);
+        if (unlock)
+        {
+            account.LockoutEnd = null;
+            account.AccessFailedCount = 0;
+        }
+
+        ThrowIfFailed(await userManager.UpdateSecurityStampAsync(account), "NewPassword");
     }
 
     private async Task<ApplicationUser> FindAsync(Guid userId)
@@ -83,6 +77,8 @@ public class IdentityService(UserManager<ApplicationUser> userManager) : IIdenti
 
     private static void ThrowIfFailed(IdentityResult result, string property)
     {
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            throw new ConflictException("The account was changed by someone else at the same time. Try again.");
         if (!result.Succeeded)
             throw new ValidationException(result.Errors.Select(e => new ValidationFailure(property, e.Description)));
     }

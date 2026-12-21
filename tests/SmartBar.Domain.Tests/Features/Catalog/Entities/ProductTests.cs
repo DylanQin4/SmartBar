@@ -239,4 +239,60 @@ public class ProductTests
         product.Activate();
         Assert.True(product.IsActive);
     }
+
+    [Fact]
+    public void SetUnits_ReplacesAllExistingUnits()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800, null)]);
+
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Crate, 200, null, null)]);
+
+        Assert.Equal(UnitOfMeasure.Crate, Assert.Single(product.Units).Unit);
+    }
+
+    [Fact]
+    public void SetUnits_Empty_RemovesAllUnits()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800, null)]);
+
+        product.SetUnits([]);
+
+        Assert.Empty(product.Units);
+    }
+
+    [Fact]
+    public void SetUnits_Invalid_KeepsTheExistingUnits()
+    {
+        var product = Cigarette();
+        product.SetUnits([ProductUnit.Create(UnitOfMeasure.Pack, 20, 3800, null)]);
+
+        Assert.Throws<BuisnessRuleException>(() => product.SetUnits(
+            [ProductUnit.Create(UnitOfMeasure.Crate, 200, null, null), ProductUnit.Create(UnitOfMeasure.Crate, 400, null, null)]));
+
+        Assert.Equal(UnitOfMeasure.Pack, Assert.Single(product.Units).Unit);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_BlankBarcode_IsStoredAsNone(string? barcode)
+    {
+        var product = Product.Create("PRD-0003", "Savon", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece,
+            new Money(1000), null, 0, barcode);
+
+        Assert.Null(product.Barcode);
+    }
+
+    [Fact]
+    public void Create_TrimsNameAndBarcode()
+    {
+        var product = Product.Create("PRD-0003", "  Savon ", CategoryId, ProductType.Grocery, UnitOfMeasure.Piece,
+            new Money(1000), null, 0, " 5901234123457 ");
+
+        Assert.Equal("Savon", product.Name);
+        Assert.Equal("5901234123457", product.Barcode);
+    }
 }

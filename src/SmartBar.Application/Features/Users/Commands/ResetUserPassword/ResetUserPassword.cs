@@ -13,7 +13,7 @@ public class ResetUserPasswordCommandValidator : AbstractValidator<ResetUserPass
     }
 }
 
-public class ResetUserPasswordCommandHandler(IApplicationDbContext context, IIdentityService identity, ISessionService sessions)
+public class ResetUserPasswordCommandHandler(IApplicationDbContext context, IIdentityService identity, ISessionService sessions, ITransactionRunner transaction)
     : IRequestHandler<ResetUserPasswordCommand>
 {
     public async Task Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken)
@@ -22,7 +22,10 @@ public class ResetUserPasswordCommandHandler(IApplicationDbContext context, IIde
         if (!exists)
             throw new SmartBar.Domain.Exceptions.NotFoundException("User", request.Id);
 
-        await identity.ResetPasswordAsync(request.Id, request.NewPassword, cancellationToken);
-        await sessions.EndAllAsync(request.Id, exceptSessionId: null, cancellationToken);
+        await transaction.RunAsync(async () =>
+        {
+            await identity.ResetPasswordAsync(request.Id, request.NewPassword, cancellationToken);
+            await sessions.EndAllAsync(request.Id, exceptSessionId: null, cancellationToken);
+        }, cancellationToken);
     }
 }

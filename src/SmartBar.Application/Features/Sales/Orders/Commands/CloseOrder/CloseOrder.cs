@@ -116,7 +116,12 @@ public class CloseOrderCommandHandler(IApplicationDbContext context, IStockServi
         var purchases = await context.StockMovements
             .Where(m => stockableIds.Contains(m.ProductId)
                         && m.MovementType == StockMovementType.Purchase
-                        && m.UnitValue != null)
+                        && m.Direction == StockDirection.In
+                        && m.UnitValue != null
+                        && !context.StockMovements.Any(r => r.ReferenceId == m.ReferenceId
+                                                            && r.ProductId == m.ProductId
+                                                            && r.MovementType == StockMovementType.Purchase
+                                                            && r.Direction == StockDirection.Out))
             .OrderByDescending(m => m.Date)
             .Select(m => new { m.ProductId, Cost = m.UnitValue!.Amount })
             .ToListAsync(cancellationToken);

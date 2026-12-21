@@ -99,7 +99,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // 3. Partial payment (5,000)
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx));
+            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), Cashier);
             await handler.Handle(
                 new AddSupplierPaymentCommand
                 {
@@ -122,7 +122,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
         // 4. Full payment (remaining 5,000)
         {
             using var ctx = Database.CreateContext();
-            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx));
+            var handler = new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), Cashier);
             await handler.Handle(
                 new AddSupplierPaymentCommand
                 {
@@ -220,7 +220,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
 
         {
             using var ctx = Database.CreateContext();
-            var handler = new CancelPurchaseOrderCommandHandler(ctx);
+            var handler = new CancelPurchaseOrderCommandHandler(ctx, StockFor(ctx));
             await handler.Handle(new CancelPurchaseOrderCommand(orderId), CancellationToken.None);
         }
 
@@ -247,7 +247,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
     private async Task<Guid> PayCash(Guid orderId, decimal amount, bool fromTill)
     {
         using var ctx = Database.CreateContext();
-        return await new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx)).Handle(new AddSupplierPaymentCommand
+        return await new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), Cashier).Handle(new AddSupplierPaymentCommand
         {
             PurchaseOrderId = orderId, Amount = amount, PaymentMethod = PaymentMethod.Cash,
             PaidAt = DateTime.UtcNow, PaidFromTill = fromTill

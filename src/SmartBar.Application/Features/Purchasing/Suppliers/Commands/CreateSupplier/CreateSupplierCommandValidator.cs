@@ -11,6 +11,7 @@ public class CreateSupplierCommandValidator : AbstractValidator<CreateSupplierCo
         _context = context;
 
         RuleFor(x => x.Name)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(200)
             .MustAsync(BeUniqueName)
@@ -23,6 +24,6 @@ public class CreateSupplierCommandValidator : AbstractValidator<CreateSupplierCo
     private async Task<bool> BeUniqueName(string name, CancellationToken cancellationToken)
     {
         return !await _context.Suppliers
-            .AnyAsync(s => s.Name == name, cancellationToken);
+            .AnyAsync(s => s.Name == name.Trim(), cancellationToken);
     }
 }

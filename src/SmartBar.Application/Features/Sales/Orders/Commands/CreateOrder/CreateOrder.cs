@@ -1,4 +1,5 @@
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Sales.Entities;
 
 namespace SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
@@ -22,7 +23,7 @@ public class CreateOrderCommandHandler(IApplicationDbContext context, INumberSeq
             Guard.Against.NotFound(request.CustomerId.Value, customer);
 
             if (!customer.IsActive)
-                throw new InvalidOperationException("Customer must be active when assigned to an order");
+                throw new BuisnessRuleException($"Customer {customer.DisplayName} is inactive.");
         }
 
         var number = Order.FormatNumber(await sequence.NextAsync(NumberSequence.OrderNumber, cancellationToken));
