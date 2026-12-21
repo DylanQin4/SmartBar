@@ -9,7 +9,9 @@ using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderLine;
 using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderPayment;
 using SmartBar.Application.Features.Sales.Orders.Commands.CloseOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
+using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.CancelPurchaseOrder;
 using SmartBar.Application.IntegrationTests.Infrastructure;
+using SmartBar.Domain.Features.Purchasing.Constants;
 using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Customers.Entities;
@@ -125,6 +127,34 @@ public class CloseOrderTests(PostgresFixture fixture) : IntegrationTestBase(fixt
             Assert.Equal(StockDirection.Out, m.Direction);
             Assert.Equal(180, m.UnitValue!.Amount); // last purchase cost: 3 600 / 20
         });
+    }
+
+    [Fact]
+    public async Task SaleCost_IgnoresACancelledPurchase()
+    {
+        var cigarettesId = await CigarettesInStock();
+        using (var ctx = Database.CreateContext())
+        {
+            var purchaseId = await new CreatePurchaseOrderCommandHandler(ctx).Handle(
+                new CreatePurchaseOrderCommand { SupplierId = SupplierDefaults.WalkInId, PurchaseDate = DayTimeUtc.UtcDateTime },
+                CancellationToken.None);
+            await new AddPurchaseLineCommandHandler(ctx, StockFor(ctx)).Handle(new AddPurchaseLineCommand
+            {
+                PurchaseOrderId = purchaseId, ProductId = cigarettesId, Quantity = 1, Unit = UnitOfMeasure.Pack, UnitPrice = 9000
+            }, CancellationToken.None);
+            await new CancelPurchaseOrderCommandHandler(ctx, StockFor(ctx))
+                .Handle(new CancelPurchaseOrderCommand(purchaseId), CancellationToken.None);
+        }
+        var orderId = await NewOrder((cigarettesId, 1, null));
+        await OpenTill();
+        await Pay(orderId, 200);
+
+        await Close(new CloseOrderCommand { OrderId = orderId });
+
+        using var verify = Database.CreateContext();
+        var sale = await verify.StockMovements.SingleAsync(m => m.MovementType == StockMovementType.Sale);
+        Assert.Equal(180, sale.UnitValue!.Amount);
+        Assert.Equal(19, (await verify.StockItems.SingleAsync(s => s.ProductId == cigarettesId)).QuantityOnHand);
     }
 
     [Fact]

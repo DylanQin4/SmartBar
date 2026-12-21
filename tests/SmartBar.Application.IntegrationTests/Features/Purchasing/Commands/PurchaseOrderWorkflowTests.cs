@@ -220,7 +220,7 @@ public class PurchaseOrderWorkflowTests(PostgresFixture fixture) : IntegrationTe
 
         {
             using var ctx = Database.CreateContext();
-            var handler = new CancelPurchaseOrderCommandHandler(ctx);
+            var handler = new CancelPurchaseOrderCommandHandler(ctx, StockFor(ctx));
             await handler.Handle(new CancelPurchaseOrderCommand(orderId), CancellationToken.None);
         }
 
