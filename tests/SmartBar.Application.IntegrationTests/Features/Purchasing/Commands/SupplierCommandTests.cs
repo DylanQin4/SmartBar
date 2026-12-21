@@ -1,5 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.CreateSupplier;
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.DeactivateSupplier;
 using SmartBar.Application.Features.Purchasing.Suppliers.Commands.UpdateSupplier;
@@ -57,6 +59,43 @@ public class SupplierCommandTests(PostgresFixture fixture) : IntegrationTestBase
 
         Assert.False(create.IsValid);
         Assert.True(update.IsValid);
+    }
+
+    [Fact]
+    public async Task Validators_MissingName_IsAValidationErrorNotACrash()
+    {
+        var id = await Create("Star");
+        using var ctx = Database.CreateContext();
+
+        var create = await new CreateSupplierCommandValidator(ctx).ValidateAsync(new CreateSupplierCommand { Name = null! });
+        var update = await new UpdateSupplierCommandValidator(ctx).ValidateAsync(new UpdateSupplierCommand { Id = id, Name = null! });
+
+        Assert.False(create.IsValid);
+        Assert.False(update.IsValid);
+    }
+
+    [Fact]
+    public async Task Migration_RenamesExistingDuplicateNamesBeforeMakingThemUnique()
+    {
+        using var ctx = Database.CreateContext();
+        var migrator = ctx.Database.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261221145406_PurchaseOrderConcurrency");
+        var ids = new List<Guid>();
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            var supplier = SmartBar.Domain.Features.Purchasing.Entities.Supplier.Create("Star", null);
+            ctx.Suppliers.Add(supplier);
+            ids.Add(supplier.Id);
+        }
+        await ctx.SaveChangesAsync();
+        await ctx.Database.ExecuteSqlAsync($"UPDATE \"Suppliers\" SET \"Name\" = ' Star ' WHERE \"Id\" = {ids[0]}");
+
+        await migrator.MigrateAsync("20261221145430_SupplierUniqueName");
+
+        using var verify = Database.CreateContext();
+        var names = await verify.Suppliers.Where(s => ids.Contains(s.Id)).Select(s => s.Name).OrderBy(n => n).ToListAsync();
+        Assert.Equal(["Star", "Star (2)", "Star (3)"], names);
+        await Assert.ThrowsAsync<ConflictException>(() => Create("Star"));
     }
 
     [Fact]
