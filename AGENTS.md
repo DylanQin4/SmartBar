@@ -88,16 +88,18 @@ Clean Architecture with CQRS via a **custom mediator** (no MediatR, see `MEDIATO
 
 ## Transactions and concurrency
 
-- **Unit of work**: a handler only changes tracked entities and ends with **one** `SaveChangesAsync`. Nothing is written before it, so a validation, business rule or approval failure leaves the database untouched. No `BeginTransaction` in handlers (except inside `IExclusiveLock`, which opens the transaction that holds the advisory lock).
+- **Unit of work**: a handler only changes tracked entities and ends with **one** `SaveChangesAsync`. Nothing is written before it, so a validation, business rule or approval failure leaves the database untouched. No `BeginTransaction` in handlers: use `IExclusiveLock` (transaction holding an advisory lock) or `ITransactionRunner` when the writes cannot be one save.
 - **One transaction per save**: EF wraps `SaveChangesAsync` in a transaction; `ApplicationDbContext` opens its own when stock snapshots are applied. On any error the transaction is disposed without commit, so PostgreSQL rolls back.
 - **Constraint violations**: `DatabaseErrors` maps 23505 (unique) and 23503 (foreign key) to `ConflictException` (409) naming the entity and field; other database errors stay 500. Validators still check uniqueness for a clean 400; the index decides races.
 - **Optimistic concurrency**: `xmin` row version (`uint Version` + `IsRowVersion()`) only on entities that carry money or a state change: `Order`, `CashSession`, `PurchaseOrder` (later the credit invoice). A concurrent save fails with `DbUpdateConcurrencyException` (409). Not on the catalog: a concurrent edit of a product or category only overwrites a name or price, visible and fixable, so last write wins.
 - **Owned entities**: `OwnedEntities` marks the owner modified when an owned entity (product unit, `Money`) is added, changed or removed, so its audit fields apply (`SetProductUnits`) and, on a versioned owner, its `xmin` check.
 - **Cancelling a purchase** takes its received stock back out: one `StockMovement(Purchase, Out)` per product, referencing the order, without cost. The sale cost (last purchase cost in `CloseOrder`) skips purchases that were taken back out.
 - **Known limit**: changing a product's base unit (only allowed without history) is not serialized against a purchase or sale saved in the same instant. Accepted: rare, and corrected by an inventory.
+- **Writes outside a single save**: `UserManager` saves on its own and `ISessionService.EndAllAsync` is an `ExecuteUpdate`. Run them in `ITransactionRunner` (joins the current transaction, e.g. the one of `IExclusiveLock`): a password reset or change, and ending the sessions, commit together or not at all. A password is replaced in one update of the account (`IIdentityService.SetPasswordAsync`/`ResetPasswordAsync`), never removed then added; a concurrent change of the same account → 409. Creating a user saves the profile and the credentials in the single save `UserManager.CreateAsync` makes.
+- **Password checks** (`CheckPasswordAsync`, `ApproveAsync`) stay outside a transaction that may roll back: the failed-attempt counter must be committed, or lockout could be bypassed.
 - **Sequences** (`PRD-`, `CMD-` numbers) are not transactional: a rolled-back creation leaves a gap, never a duplicate.
 - **Retries**: `EnableRetryOnFailure` is not enabled. If it ever is, wrap explicit transactions (`DatabaseExclusiveLock`, the stock snapshot) in `Database.CreateExecutionStrategy()`.
-- **Tests**: every write handler needs a rollback test (failure → nothing written, checked from a new context) and a race test. `BeforeSaveInterceptor` runs another request just before a save to reproduce a check-then-write race deterministically.
+- **Tests**: every write handler needs a rollback test (failure → nothing written, checked from a new context) and a race test. `BeforeSaveInterceptor` runs another request just before a save to reproduce a check-then-write race deterministically. `FailingCommandInterceptor` fails a chosen SQL command to check that a multi-step write rolls back.
 
 ## Code comments
 
