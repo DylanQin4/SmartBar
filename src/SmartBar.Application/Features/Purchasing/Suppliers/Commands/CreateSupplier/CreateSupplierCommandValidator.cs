@@ -11,6 +11,7 @@ public class CreateSupplierCommandValidator : AbstractValidator<CreateSupplierCo
         _context = context;
 
         RuleFor(x => x.Name)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(200)
             .MustAsync(BeUniqueName)
