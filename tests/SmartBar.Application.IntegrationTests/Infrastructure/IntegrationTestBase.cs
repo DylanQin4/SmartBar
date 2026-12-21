@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Diagnostics;
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -65,7 +66,7 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
         return approval;
     }
 
-    protected IdentityTestScope IdentityScope() => new(Database);
+    protected IdentityTestScope IdentityScope(params IInterceptor[] interceptors) => new(Database, interceptors);
 
     protected static IStockService StockFor(ApplicationDbContext ctx) => new StockService(ctx);
 
