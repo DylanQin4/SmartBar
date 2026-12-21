@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using SmartBar.Application.Features.CashRegister.Commands.OpenCashSession;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
 using SmartBar.Application.Features.Catalog.Products.Commands.SetProductUnits;
@@ -69,7 +70,7 @@ public class PurchasingConcurrencyTests(PostgresFixture fixture) : IntegrationTe
     }
 
     private static Task Pay(ApplicationDbContext ctx, AddSupplierPaymentCommand command)
-        => new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx)).Handle(command, CancellationToken.None);
+        => new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), Cashier).Handle(command, CancellationToken.None);
 
     private async Task Pay(AddSupplierPaymentCommand command)
     {
@@ -309,6 +310,28 @@ public class PurchasingConcurrencyTests(PostgresFixture fixture) : IntegrationTe
         await Assert.ThrowsAsync<BuisnessRuleException>(() => Pay(Payment(orderId, 6_000, fromTill: true)));
 
         Assert.Empty((await Reload(orderId)).Payments);
+    }
+
+    [Fact]
+    public async Task PaymentFromTill_ByAStockManager_IsForbiddenAndWritesNothing_ButOutsideTheTillIsAllowed()
+    {
+        var orderId = await SeedOrder();
+        await AddLine(Line(orderId, await SeedProduct()));
+        await OpenTill();
+        var stockManager = Substitute.For<SmartBar.Application.Common.Interfaces.IUser>();
+        stockManager.Roles.Returns([nameof(SmartBar.Domain.Features.Users.Enums.UserRoles.StockManager)]);
+
+        using (var ctx = Database.CreateContext())
+            await Assert.ThrowsAsync<ForbiddenAccessException>(() => new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), stockManager)
+                .Handle(Payment(orderId, 1_000, fromTill: true), CancellationToken.None));
+        using (var ctx = Database.CreateContext())
+            await new AddSupplierPaymentCommandHandler(ctx, CashRegisterFor(ctx), stockManager)
+                .Handle(Payment(orderId, 1_000, fromTill: false), CancellationToken.None);
+
+        var payment = Assert.Single((await Reload(orderId)).Payments);
+        Assert.False(payment.PaidFromTill);
+        using var verify = Database.CreateContext();
+        Assert.Empty(await verify.CashMovements.ToListAsync());
     }
 
     [Fact]

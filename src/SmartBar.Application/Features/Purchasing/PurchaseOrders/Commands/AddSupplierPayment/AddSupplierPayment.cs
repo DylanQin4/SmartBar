@@ -1,7 +1,9 @@
 ﻿using SmartBar.Application.Common.Interfaces;
 using SmartBar.Application.Features.CashRegister.Services;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.CashRegister.Enums;
+using SmartBar.Domain.Features.Users.Enums;
 
 namespace SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddSupplierPayment;
 
@@ -19,11 +21,14 @@ public record AddSupplierPaymentCommand : IRequest<Guid>
     public bool PaidFromTill { get; init; }
 }
 
-public class AddSupplierPaymentCommandHandler(IApplicationDbContext context, ICashRegister cashRegister)
+public class AddSupplierPaymentCommandHandler(IApplicationDbContext context, ICashRegister cashRegister, IUser currentUser)
     : IRequestHandler<AddSupplierPaymentCommand, Guid>
 {
     public async Task<Guid> Handle(AddSupplierPaymentCommand request, CancellationToken cancellationToken)
     {
+        if (request.PaidFromTill && !CanUseTheTill())
+            throw new ForbiddenAccessException("Only a cashier or an administrator can pay from the till.");
+
         var order = await context.PurchaseOrders
             .Include(o => o.Lines)
             .Include(o => o.Payments)
@@ -47,4 +52,7 @@ public class AddSupplierPaymentCommandHandler(IApplicationDbContext context, ICa
 
         return payment.Id;
     }
+
+    private bool CanUseTheTill()
+        => currentUser.Roles?.Any(r => r is nameof(UserRoles.Administrator) or nameof(UserRoles.Cashier)) == true;
 }

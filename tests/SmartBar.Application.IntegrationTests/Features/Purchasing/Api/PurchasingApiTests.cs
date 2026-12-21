@@ -57,6 +57,17 @@ public class PurchasingApiTests(PostgresFixture fixture) : IntegrationTestBase(f
         Assert.Equal(HttpStatusCode.OK, (await AddLine(stock, orderId, productId)).StatusCode);
         var supplierId = await CreatedId(await admin.PostAsJsonAsync("/api/suppliers", new { name = "Star" }));
 
+        Assert.Equal(HttpStatusCode.Created, (await cashier.PostAsJsonAsync("/api/cash-sessions", new { openingFloat = 50_000 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stock.PostAsJsonAsync($"/api/purchase-orders/{orderId}/payments", new
+        {
+            purchaseOrderId = orderId, amount = 1000, paymentMethod = (int)PaymentMethod.Cash, paidAt = DateTime.UtcNow, paidFromTill = true
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Pay(stock, orderId, 1000)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync($"/api/purchase-orders/{orderId}/payments", new
+        {
+            purchaseOrderId = orderId, amount = 1000, paymentMethod = (int)PaymentMethod.Cash, paidAt = DateTime.UtcNow, paidFromTill = true
+        })).StatusCode);
+
         Assert.Equal(HttpStatusCode.Forbidden, (await CreateOrder(cashier)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await AddLine(cashier, orderId, productId)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Pay(cashier, orderId, 1000)).StatusCode);

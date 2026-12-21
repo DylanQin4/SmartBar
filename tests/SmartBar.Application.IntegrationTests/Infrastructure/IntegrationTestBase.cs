@@ -1,3 +1,4 @@
+using SmartBar.Domain.Features.Users.Enums;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,10 +37,14 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
         await Database.DisposeAsync();
     }
 
-    private static IUser CreateUser()
+    /// <summary>A signed-in cashier, for handlers that check the till roles.</summary>
+    protected static readonly IUser Cashier = CreateUser(nameof(UserRoles.Cashier));
+
+    private static IUser CreateUser(params string[] roles)
     {
         var user = Substitute.For<IUser>();
         user.Id.Returns(Guid.NewGuid().ToString());
+        user.Roles.Returns([.. roles]);
         return user;
     }
 
