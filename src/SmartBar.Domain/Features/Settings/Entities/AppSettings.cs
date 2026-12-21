@@ -1,3 +1,4 @@
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Common;
 
 namespace SmartBar.Domain.Features.Settings.Entities;
@@ -32,10 +33,11 @@ public class AppSettings : BaseAuditableEntity
 
     public void Update(TimeOnly nightStartTime, TimeOnly nightEndTime, string timeZoneId)
     {
-        Guard.AgainstNullOrEmpty(timeZoneId, nameof(timeZoneId));
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            throw new BuisnessRuleException("The time zone is required.");
 
         if (nightStartTime == nightEndTime)
-            throw new ArgumentException("Night start and end times must differ.", nameof(nightEndTime));
+            throw new BuisnessRuleException("Night start and end times must differ.");
 
         NightStartTime = nightStartTime;
         NightEndTime = nightEndTime;
