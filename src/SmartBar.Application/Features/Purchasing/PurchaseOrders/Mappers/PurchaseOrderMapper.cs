@@ -1,4 +1,4 @@
-using SmartBar.Application.Features.Purchasing.PurchaseOrders.Queries.GetPurchaseOrderById;
+﻿using SmartBar.Application.Features.Purchasing.PurchaseOrders.Queries.GetPurchaseOrderById;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Queries.GetPurchaseOrders;
 using SmartBar.Domain.Features.Purchasing.Entities;
 
@@ -29,7 +29,7 @@ public static class PurchaseOrderMapper
                 l.Id, l.ProductId, l.Quantity, l.RemainingQuantity,
                 l.Unit, l.UnitPrice.Amount, l.LineTotal.Amount)).ToList(),
             entity.Payments.Select(p => new SupplierPaymentDto(
-                p.Id, p.Amount.Amount, p.PaymentMethod, p.PaidAt)).ToList(),
+                p.Id, p.Amount.Amount, p.PaymentMethod, p.PaidAt, p.PaidFromTill)).ToList(),
             entity.Created,
             entity.CreatedBy,
             entity.LastModified,

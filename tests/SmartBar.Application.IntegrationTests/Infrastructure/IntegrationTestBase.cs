@@ -1,7 +1,13 @@
+using SmartBar.Domain.Features.Users.Enums;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SmartBar.Application.Common.Interfaces;
+using SmartBar.Application.Common.Security;
+using SmartBar.Application.Features.CashRegister.Services;
 using SmartBar.Application.Features.Settings.Services;
+using SmartBar.Application.Features.Stock.Services;
 using SmartBar.Domain.Features.Catalog.Entities;
 using SmartBar.Infrastructure.Data;
 using SmartBar.Infrastructure.Data.Sequences;
@@ -31,10 +37,14 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
         await Database.DisposeAsync();
     }
 
-    private static IUser CreateUser()
+    /// <summary>A signed-in cashier, for handlers that check the till roles.</summary>
+    protected static readonly IUser Cashier = CreateUser(nameof(UserRoles.Cashier));
+
+    private static IUser CreateUser(params string[] roles)
     {
         var user = Substitute.For<IUser>();
         user.Id.Returns(Guid.NewGuid().ToString());
+        user.Roles.Returns([.. roles]);
         return user;
     }
 
@@ -50,6 +60,20 @@ public abstract class IntegrationTestBase(PostgresFixture fixture) : IAsyncLifet
     protected static INightPricing DayPricing(ApplicationDbContext ctx) => NightPricingAt(ctx, DayTimeUtc);
 
     protected static INumberSequence Numbers(ApplicationDbContext ctx) => new DatabaseNumberSequence(ctx);
+
+    protected static ICashRegister CashRegisterFor(ApplicationDbContext ctx)
+        => new CashRegisterService(ctx, new FixedTimeProvider(DayTimeUtc));
+
+    protected static IApprovalService Approved()
+    {
+        var approval = Substitute.For<IApprovalService>();
+        approval.ApproveAsync(Arg.Any<ApprovalCredentials?>(), Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        return approval;
+    }
+
+    protected IdentityTestScope IdentityScope(params IInterceptor[] interceptors) => new(Database, interceptors);
+
+    protected static IStockService StockFor(ApplicationDbContext ctx) => new StockService(ctx);
 
     protected async Task<Guid> SeedCategory(string name = "Boissons")
     {

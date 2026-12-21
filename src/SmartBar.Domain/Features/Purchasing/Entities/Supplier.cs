@@ -1,4 +1,5 @@
 using SmartBar.Domain.Common;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Purchasing.Constants;
 
 namespace SmartBar.Domain.Features.Purchasing.Entities;
@@ -23,14 +24,15 @@ public class Supplier : AggregateRoot
     {
         Guard.AgainstNullOrEmpty(name, nameof(name));
 
+        name = name.Trim();
         if (name.Length > 200)
-            throw new InvalidOperationException("Supplier name cannot exceed 200 characters");
+            throw new BuisnessRuleException("Supplier name cannot exceed 200 characters");
 
         return new Supplier
         {
             Id = Guid.NewGuid(),
             Name = name,
-            Phone = phone,
+            Phone = NormalizePhone(phone),
             IsActive = true
         };
     }
@@ -39,12 +41,16 @@ public class Supplier : AggregateRoot
     {
         Guard.AgainstNullOrEmpty(name, nameof(name));
 
+        name = name.Trim();
         if (name.Length > 200)
-            throw new InvalidOperationException("Supplier name cannot exceed 200 characters");
+            throw new BuisnessRuleException("Supplier name cannot exceed 200 characters");
 
         Name = name;
-        Phone = phone;
+        Phone = NormalizePhone(phone);
     }
+
+    private static string? NormalizePhone(string? phone)
+        => string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
 
     public void Deactivate()
     {

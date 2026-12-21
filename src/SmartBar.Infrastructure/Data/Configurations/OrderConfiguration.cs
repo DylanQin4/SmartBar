@@ -54,5 +54,25 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .WithOne()
             .HasForeignKey("OrderId")
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(o => o.Payments)
+            .WithOne()
+            .HasForeignKey(p => p.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(o => o.Payments).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Maps to the xmin system column: overlapping payments or a payment during closing cannot both succeed.
+        builder.Property(o => o.Version).IsRowVersion();
+    }
+}
+
+public class OrderPaymentConfiguration : IEntityTypeConfiguration<OrderPayment>
+{
+    public void Configure(EntityTypeBuilder<OrderPayment> builder)
+    {
+        builder.Property(p => p.Amount).HasPrecision(18, 2);
+        builder.HasIndex(p => p.CashSessionId);
+        builder.HasIndex(p => p.PaidAt);
     }
 }

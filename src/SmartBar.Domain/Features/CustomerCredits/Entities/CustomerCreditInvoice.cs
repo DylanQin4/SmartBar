@@ -1,4 +1,5 @@
 using SmartBar.Domain.Common;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
 
 namespace SmartBar.Domain.Features.CustomerCredits.Entities;
@@ -23,15 +24,15 @@ public class CustomerCreditInvoice : AggregateRoot
         Money remainingAmount)
     {
         if (orderId == Guid.Empty)
-            throw new InvalidOperationException("Order id cannot be empty");
+            throw new BuisnessRuleException("Order id cannot be empty");
 
         if (customerId == Guid.Empty)
-            throw new InvalidOperationException("Customer id cannot be empty");
+            throw new BuisnessRuleException("Customer id cannot be empty");
 
         ArgumentException.ThrowIfNullOrWhiteSpace(orderNumber);
 
         if (remainingAmount.Amount <= 0)
-            throw new InvalidOperationException("Customer credit requires a remaining amount greater than zero");
+            throw new BuisnessRuleException("Customer credit requires a remaining amount greater than zero");
 
         return new CustomerCreditInvoice
         {

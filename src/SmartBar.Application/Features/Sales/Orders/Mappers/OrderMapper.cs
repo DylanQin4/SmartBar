@@ -14,6 +14,7 @@ public static class OrderMapper
             entity.CustomerId,
             customerName,
             entity.Status,
+            entity.Outcome,
             entity.TotalNet.Amount,
             entity.PaidAmount.Amount,
             entity.RemainingAmount.Amount,
@@ -28,6 +29,7 @@ public static class OrderMapper
             entity.CustomerId,
             customerName,
             entity.Status,
+            entity.Outcome,
             entity.TotalNet.Amount,
             entity.PaidAmount.Amount,
             entity.RemainingAmount.Amount,
@@ -44,6 +46,10 @@ public static class OrderMapper
                 l.StockEquivalentQty,
                 l.LineTotal.Amount,
                 l.AddedAt)).ToList(),
+            entity.Payments
+                .OrderBy(p => p.PaidAt)
+                .Select(p => new OrderPaymentDto(p.Id, p.Amount, p.Method, p.PaidAt, p.CashSessionId))
+                .ToList(),
             entity.Created,
             entity.CreatedBy,
             entity.LastModified,

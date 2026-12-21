@@ -13,6 +13,7 @@ public class GetOrderByIdQueryHandler(IApplicationDbContext context)
         var order = await context.Orders
             .AsNoTracking()
             .Include(o => o.Lines)
+            .Include(o => o.Payments)
             .SingleOrDefaultAsync(o => o.Id == request.Id, cancellationToken);
 
         Guard.Against.NotFound(request.Id, order);

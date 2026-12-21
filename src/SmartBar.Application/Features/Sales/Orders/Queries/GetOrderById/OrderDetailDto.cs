@@ -1,3 +1,4 @@
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
@@ -15,6 +16,13 @@ public record OrderLineDto(
     decimal LineTotal,
     DateTime AddedAt);
 
+public record OrderPaymentDto(
+    Guid Id,
+    decimal Amount,
+    PaymentMethod Method,
+    DateTime PaidAt,
+    Guid CashSessionId);
+
 public record OrderDetailDto(
     Guid Id,
     string Number,
@@ -22,12 +30,14 @@ public record OrderDetailDto(
     Guid? CustomerId,
     string? CustomerName,
     OrderStatus Status,
+    OrderOutcome? Outcome,
     decimal TotalAmount,
     decimal PaidAmount,
     decimal RemainingAmount,
     DateTime OpenedAt,
     DateTime? ClosedAt,
     List<OrderLineDto> Lines,
+    List<OrderPaymentDto> Payments,
     DateTimeOffset Created,
     string? CreatedBy,
     DateTimeOffset LastModified,

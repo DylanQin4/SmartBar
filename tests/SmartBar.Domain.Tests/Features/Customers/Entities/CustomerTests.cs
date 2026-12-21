@@ -27,4 +27,12 @@ public class CustomerTests
         Assert.Equal("VIP", customer.Notes);
         Assert.False(customer.IsActive);
     }
+
+    [Fact]
+    public void TooLongValues_AreBusinessRuleViolations()
+    {
+        Assert.Throws<SmartBar.Domain.Exceptions.BuisnessRuleException>(() => Customer.Create(new string('a', 201), null, null));
+        var customer = Customer.Create("Rakoto", null, null);
+        Assert.Throws<SmartBar.Domain.Exceptions.BuisnessRuleException>(() => customer.Update(new string('a', 201), null, null, true));
+    }
 }

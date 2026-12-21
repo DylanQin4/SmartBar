@@ -1,5 +1,6 @@
-using FluentValidation;
+﻿using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SmartBar.Domain.Exceptions;
 
 namespace SmartBar.API.Middlewares;
@@ -30,6 +31,7 @@ public class CustomExceptionHandlerMiddleware(
             Ardalis.GuardClauses.NotFoundException => (StatusCodes.Status404NotFound, "Not Found", "https://tools.ietf.org/html/rfc9110#section-15.5.5"),
             BuisnessRuleException => (StatusCodes.Status422UnprocessableEntity, "Business Rule Violation", "https://tools.ietf.org/html/rfc9110#section-15.5.21"),
             ConflictException => (StatusCodes.Status409Conflict, "Conflict", "https://tools.ietf.org/html/rfc9110#section-15.5.10"),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Conflict", "https://tools.ietf.org/html/rfc9110#section-15.5.10"),
             ForbiddenAccessException => (StatusCodes.Status403Forbidden, "Forbidden", "https://tools.ietf.org/html/rfc9110#section-15.5.4"),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized", "https://tools.ietf.org/html/rfc9110#section-15.5.2"),
             _ => (StatusCodes.Status500InternalServerError, "Internal Server Error", "https://tools.ietf.org/html/rfc9110#section-15.6.1")
@@ -71,9 +73,12 @@ public class CustomExceptionHandlerMiddleware(
             Status = statusCode,
             Title = title,
             Type = type,
-            Detail = statusCode == StatusCodes.Status500InternalServerError && !environment.IsDevelopment()
-                ? "An unexpected error occurred."
-                : exception.Message
+            Detail = exception switch
+            {
+                DbUpdateConcurrencyException => "The data was changed by someone else at the same time. Reload and try again.",
+                _ when statusCode == StatusCodes.Status500InternalServerError && !environment.IsDevelopment() => "An unexpected error occurred.",
+                _ => exception.Message
+            }
         };
 
         if (environment.IsDevelopment() && statusCode == StatusCodes.Status500InternalServerError)

@@ -1,4 +1,5 @@
-using SmartBar.Domain.Features.Catalog.Enums;
+﻿using SmartBar.Domain.Features.Catalog.Enums;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Purchasing.Enums;
 
 namespace SmartBar.Application.Features.Purchasing.PurchaseOrders.Queries.GetPurchaseOrderById;
@@ -31,4 +32,5 @@ public record SupplierPaymentDto(
     Guid Id,
     decimal Amount,
     PaymentMethod PaymentMethod,
-    DateTime PaidAt);
+    DateTime PaidAt,
+    bool PaidFromTill);

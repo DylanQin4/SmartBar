@@ -99,7 +99,7 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
 
         using (var ctx = Database.CreateContext())
         {
-            await new AddPurchaseLineCommandHandler(ctx).Handle(new AddPurchaseLineCommand
+            await new AddPurchaseLineCommandHandler(ctx, StockFor(ctx)).Handle(new AddPurchaseLineCommand
             {
                 PurchaseOrderId = purchaseId,
                 ProductId = productId,
@@ -265,7 +265,7 @@ public class CatalogWorkflowTests(PostgresFixture fixture) : IntegrationTestBase
         var purchaseId = await CreatePurchaseOrder();
 
         using var ctx = Database.CreateContext();
-        await Assert.ThrowsAsync<BuisnessRuleException>(() => new AddPurchaseLineCommandHandler(ctx).Handle(
+        await Assert.ThrowsAsync<BuisnessRuleException>(() => new AddPurchaseLineCommandHandler(ctx, StockFor(ctx)).Handle(
             new AddPurchaseLineCommand
             {
                 PurchaseOrderId = purchaseId, ProductId = snackId, Quantity = 1,

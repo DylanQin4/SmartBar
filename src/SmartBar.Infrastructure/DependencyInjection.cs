@@ -3,6 +3,8 @@ using SmartBar.Infrastructure.Data;
 using SmartBar.Infrastructure.Data.Sequences;
 using SmartBar.Application.Common.Interfaces;
 using SmartBar.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -30,20 +32,43 @@ public static class DependencyInjection
 
         builder.Services.AddScoped<ApplicationDbContextInitialiser>();
         builder.Services.AddScoped<INumberSequence, DatabaseNumberSequence>();
+        builder.Services.AddScoped<IExclusiveLock, DatabaseExclusiveLock>();
+        builder.Services.AddScoped<ITransactionRunner, DatabaseTransactionRunner>();
 
-        builder.Services.AddAuthentication()
-            .AddBearerToken(IdentityConstants.BearerScheme);
-
-        builder.Services.AddAuthorizationBuilder();
+        builder.Services.AddIdentityCredentials();
+        builder.Services.AddScoped<ISessionService, SessionService>();
+        builder.Services.AddHostedService<SessionCleanupService>();
 
         builder.Services
-            .AddIdentityCore<ApplicationUser>()
-            .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddApiEndpoints();
+            .AddAuthentication(SessionAuthenticationHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
+
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddTransient<IIdentityService, IdentityService>();
         builder.Services.AddHttpContextAccessor();
+    }
+
+    public static IdentityBuilder AddIdentityCredentials(this IServiceCollection services)
+    {
+        services.Configure<PasswordHasherOptions>(options =>
+        {
+            options.CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV3;
+            options.IterationCount = 220_000;
+        });
+
+        services.AddScoped<IIdentityService, IdentityService>();
+
+        return services
+            .AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyz0123456789._-";
+                options.Password.RequiredLength = 8;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = LockoutPolicy.MaxFailedAttempts;
+                options.Lockout.DefaultLockoutTimeSpan = LockoutPolicy.Duration;
+            })
+            .AddEntityFrameworkStores<ApplicationDbContext>();
     }
 }

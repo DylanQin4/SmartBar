@@ -1,6 +1,8 @@
-using SmartBar.Domain.Common;
+﻿using SmartBar.Domain.Common;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Catalog.ValueObjects;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Purchasing.Enums;
 
 namespace SmartBar.Domain.Features.Purchasing.Entities;
@@ -16,6 +18,7 @@ public class PurchaseOrder : AggregateRoot
     public Money RemainingAmount { get; private set; } = Money.Zero();
     public PurchaseStatus Status { get; private set; }
     public DateTime PurchaseDate { get; private set; }
+    public uint Version { get; private set; }
 
     public IReadOnlyList<PurchaseLine> Lines => _lines.AsReadOnly();
     public IReadOnlyList<SupplierPayment> Payments => _payments.AsReadOnly();
@@ -40,6 +43,7 @@ public class PurchaseOrder : AggregateRoot
     {
         Guard.AgainstNegativeOrZero(quantity, nameof(quantity));
         Guard.AgainstNegativeOrZero(unitPrice.Amount, nameof(unitPrice));
+        EnsureNotCancelled();
 
         var line = new PurchaseLine(productId, quantity, unit, unitPrice);
         _lines.Add(line);
@@ -47,15 +51,16 @@ public class PurchaseOrder : AggregateRoot
         return line;
     }
 
-    public SupplierPayment AddPayment(Money amount, PaymentMethod method, DateTime paidAt)
+    public SupplierPayment AddPayment(Money amount, PaymentMethod method, DateTime paidAt, bool paidFromTill = false)
     {
         Guard.AgainstNegativeOrZero(amount.Amount, nameof(amount));
+        EnsureNotCancelled();
 
         if (amount.Amount > RemainingAmount.Amount)
-            throw new InvalidOperationException(
+            throw new BuisnessRuleException(
                 $"Payment amount ({amount.Amount}) exceeds remaining amount ({RemainingAmount.Amount})");
 
-        var payment = new SupplierPayment(amount, method, paidAt);
+        var payment = new SupplierPayment(amount, method, paidAt, paidFromTill);
         _payments.Add(payment);
         RecalculateAmounts();
         return payment;
@@ -64,9 +69,15 @@ public class PurchaseOrder : AggregateRoot
     public void Cancel()
     {
         if (Status != PurchaseStatus.Pending)
-            throw new InvalidOperationException("Only pending purchase orders can be cancelled");
+            throw new BuisnessRuleException("Only an unpaid purchase order can be cancelled.");
 
         Status = PurchaseStatus.Cancelled;
+    }
+
+    private void EnsureNotCancelled()
+    {
+        if (Status == PurchaseStatus.Cancelled)
+            throw new BuisnessRuleException("This purchase order is cancelled.");
     }
 
     private void RecalculateAmounts()

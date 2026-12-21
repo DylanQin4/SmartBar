@@ -9,6 +9,7 @@ public record OrderDto(
     Guid? CustomerId,
     string? CustomerName,
     OrderStatus Status,
+    OrderOutcome? Outcome,
     decimal TotalAmount,
     decimal PaidAmount,
     decimal RemainingAmount,

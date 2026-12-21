@@ -1,17 +1,24 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SmartBar.API.Services;
+using SmartBar.Application.Common.Security;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderLine;
+using SmartBar.Application.Features.Sales.Orders.Commands.AddOrderPayment;
 using SmartBar.Application.Features.Sales.Orders.Commands.CloseOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.RemoveOrderLine;
 using SmartBar.Application.Features.Sales.Orders.Queries.GetOrderById;
 using SmartBar.Application.Features.Sales.Orders.Queries.GetOrders;
+using SmartBar.Domain.Features.CashRegister.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
 namespace SmartBar.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = AuthorizationRoles.Cashiers)]
 public class OrdersController(ISender sender) : ControllerBase
 {
     [HttpGet]
@@ -50,10 +57,20 @@ public class OrdersController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}/lines/{lineId:guid}")]
-    public async Task<IActionResult> RemoveLine(Guid id, Guid lineId, CancellationToken cancellationToken)
+    [EnableRateLimiting(RateLimitPolicies.Authentication)]
+    public async Task<IActionResult> RemoveLine(Guid id, Guid lineId, [FromBody] ApprovalCredentials? approval, CancellationToken cancellationToken)
     {
-        await sender.Send(new RemoveOrderLineCommand(id, lineId), cancellationToken);
+        await sender.Send(new RemoveOrderLineCommand(id, lineId, approval), cancellationToken);
         return NoContent();
+    }
+
+    [HttpPost("{id:guid}/payments")]
+    public async Task<ActionResult<Guid>> AddPayment(Guid id, AddOrderPaymentRequest request, CancellationToken cancellationToken)
+    {
+        var paymentId = await sender.Send(
+            new AddOrderPaymentCommand { OrderId = id, Amount = request.Amount, Method = request.Method },
+            cancellationToken);
+        return Ok(paymentId);
     }
 
     [HttpPut("{id:guid}/close")]
@@ -63,11 +80,14 @@ public class OrdersController(ISender sender) : ControllerBase
             new CloseOrderCommand
             {
                 OrderId = id,
-                CustomerId = request?.CustomerId
+                CustomerId = request?.CustomerId,
+                NewCustomer = request?.NewCustomer
             },
             cancellationToken);
         return Ok(result);
     }
 }
 
-public record CloseOrderRequest(Guid? CustomerId);
+public record AddOrderPaymentRequest(decimal Amount, PaymentMethod Method);
+
+public record CloseOrderRequest(Guid? CustomerId, NewCustomerInput? NewCustomer);

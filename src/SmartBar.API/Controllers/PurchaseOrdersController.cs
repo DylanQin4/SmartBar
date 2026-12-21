@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartBar.API.Services;
 using SmartBar.Application.Common.Mediator;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddPurchaseLine;
 using SmartBar.Application.Features.Purchasing.PurchaseOrders.Commands.AddSupplierPayment;
@@ -27,6 +29,7 @@ public class PurchaseOrdersController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost]
     public async Task<ActionResult<Guid>> Create(CreatePurchaseOrderCommand command, CancellationToken cancellationToken)
     {
@@ -34,6 +37,7 @@ public class PurchaseOrdersController(ISender sender) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, id);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost("{id:guid}/lines")]
     public async Task<ActionResult<Guid>> AddLine(Guid id, AddPurchaseLineCommand command, CancellationToken cancellationToken)
     {
@@ -44,6 +48,7 @@ public class PurchaseOrdersController(ISender sender) : ControllerBase
         return Ok(lineId);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPost("{id:guid}/payments")]
     public async Task<ActionResult<Guid>> AddPayment(Guid id, AddSupplierPaymentCommand command, CancellationToken cancellationToken)
     {
@@ -54,6 +59,7 @@ public class PurchaseOrdersController(ISender sender) : ControllerBase
         return Ok(paymentId);
     }
 
+    [Authorize(Roles = AuthorizationRoles.StockManagers)]
     [HttpPut("{id:guid}/cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {

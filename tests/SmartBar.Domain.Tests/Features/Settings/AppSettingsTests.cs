@@ -1,3 +1,4 @@
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Settings.Entities;
 
 namespace SmartBar.Domain.Tests.Features.Settings;
@@ -34,7 +35,30 @@ public class AppSettingsTests
     [Fact]
     public void Update_SameStartAndEnd_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.Throws<BuisnessRuleException>(() =>
             AppSettings.CreateDefault().Update(new TimeOnly(22, 0), new TimeOnly(22, 0), "UTC"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Update_BlankTimeZone_Throws(string timeZoneId)
+    {
+        Assert.Throws<BuisnessRuleException>(() =>
+            AppSettings.CreateDefault().Update(new TimeOnly(22, 0), new TimeOnly(6, 0), timeZoneId));
+    }
+
+    [Fact]
+    public void Update_SetsTheWindowAndTrimsTheTimeZone()
+    {
+        var settings = AppSettings.CreateDefault();
+
+        settings.Update(new TimeOnly(21, 30), new TimeOnly(5, 0), " UTC ");
+
+        Assert.Equal(new TimeOnly(21, 30), settings.NightStartTime);
+        Assert.Equal(new TimeOnly(5, 0), settings.NightEndTime);
+        Assert.Equal("UTC", settings.TimeZoneId);
+        Assert.True(settings.IsNight(new TimeOnly(4, 59)));
+        Assert.False(settings.IsNight(new TimeOnly(5, 0)));
     }
 }

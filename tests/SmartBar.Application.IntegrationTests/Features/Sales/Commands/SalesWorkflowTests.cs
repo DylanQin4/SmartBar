@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using FluentValidation;
-using Ardalis.GuardClauses;
+using NotFoundException = Ardalis.GuardClauses.NotFoundException;
 using SmartBar.Application.Features.Customers.Commands.CreateCustomer;
 using SmartBar.Application.Features.Customers.Commands.UpdateCustomer;
 using SmartBar.Application.Features.Catalog.Products.Commands.CreateProduct;
@@ -9,6 +9,7 @@ using SmartBar.Application.Features.Sales.Orders.Commands.CloseOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.CreateOrder;
 using SmartBar.Application.Features.Sales.Orders.Commands.RemoveOrderLine;
 using SmartBar.Application.IntegrationTests.Infrastructure;
+using SmartBar.Domain.Exceptions;
 using SmartBar.Domain.Features.Catalog.Enums;
 using SmartBar.Domain.Features.Sales.Enums;
 
@@ -58,7 +59,7 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
 
         using (var ctx = Database.CreateContext())
         {
-            await new RemoveOrderLineCommandHandler(ctx).Handle(
+            await new RemoveOrderLineCommandHandler(ctx, Approved()).Handle(
                 new RemoveOrderLineCommand(orderId, lineId),
                 CancellationToken.None);
         }
@@ -123,8 +124,8 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
         }
 
         using var verify = Database.CreateContext();
-        await Assert.ThrowsAsync<ValidationException>(async () =>
-            await new CloseOrderCommandHandler(verify).Handle(
+        await Assert.ThrowsAsync<BuisnessRuleException>(async () =>
+            await new CloseOrderCommandHandler(verify, StockFor(verify), new FixedTimeProvider(DayTimeUtc)).Handle(
                 new CloseOrderCommand { OrderId = orderId },
                 CancellationToken.None));
     }
@@ -160,7 +161,7 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
         CloseOrderResult result;
         using (var ctx = Database.CreateContext())
         {
-            result = await new CloseOrderCommandHandler(ctx).Handle(
+            result = await new CloseOrderCommandHandler(ctx, StockFor(ctx), new FixedTimeProvider(DayTimeUtc)).Handle(
                 new CloseOrderCommand { OrderId = orderId, CustomerId = customerId },
                 CancellationToken.None);
         }
@@ -208,8 +209,8 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
         }
 
         using var verify = Database.CreateContext();
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await new CloseOrderCommandHandler(verify).Handle(
+        await Assert.ThrowsAsync<BuisnessRuleException>(async () =>
+            await new CloseOrderCommandHandler(verify, StockFor(verify), new FixedTimeProvider(DayTimeUtc)).Handle(
                 new CloseOrderCommand { OrderId = orderId, CustomerId = customerId },
                 CancellationToken.None));
     }
@@ -236,7 +237,7 @@ public class SalesWorkflowTests(PostgresFixture fixture) : IntegrationTestBase(f
 
         using var verify = Database.CreateContext();
         await Assert.ThrowsAsync<NotFoundException>(async () =>
-            await new CloseOrderCommandHandler(verify).Handle(
+            await new CloseOrderCommandHandler(verify, StockFor(verify), new FixedTimeProvider(DayTimeUtc)).Handle(
                 new CloseOrderCommand { OrderId = orderId, CustomerId = Guid.NewGuid() },
                 CancellationToken.None));
     }

@@ -8,6 +8,8 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
 {
     public void Configure(EntityTypeBuilder<PurchaseOrder> builder)
     {
+        builder.Property(p => p.Version).IsRowVersion();
+
         builder.OwnsOne(p => p.TotalAmount, money =>
         {
             money.Property(m => m.Amount).HasColumnName("TotalAmount").HasPrecision(18, 2);

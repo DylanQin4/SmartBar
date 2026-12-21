@@ -1,4 +1,5 @@
 using SmartBar.Domain.Common;
+using SmartBar.Domain.Exceptions;
 
 namespace SmartBar.Domain.Features.Customers.Entities;
 
@@ -16,7 +17,7 @@ public class Customer : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
 
         if (displayName.Trim().Length > 200)
-            throw new InvalidOperationException("Display name cannot exceed 200 characters");
+            throw new BuisnessRuleException("Display name cannot exceed 200 characters");
 
         return new Customer
         {
@@ -33,7 +34,7 @@ public class Customer : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
 
         if (displayName.Trim().Length > 200)
-            throw new InvalidOperationException("Display name cannot exceed 200 characters");
+            throw new BuisnessRuleException("Display name cannot exceed 200 characters");
 
         DisplayName = displayName.Trim();
         PhoneNumber = Normalize(phoneNumber, 30);
@@ -48,7 +49,7 @@ public class Customer : AggregateRoot
 
         var normalized = value.Trim();
         if (normalized.Length > maxLength)
-            throw new InvalidOperationException($"Value cannot exceed {maxLength} characters");
+            throw new BuisnessRuleException($"Value cannot exceed {maxLength} characters");
 
         return normalized;
     }
